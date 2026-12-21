@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fonteles">
+<meta name="theme-color" content="#0E0E0E">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Fonteles · estúdio</title>
+<style>
+:root{--bg:#0E0E0E;--card:#1A1A1A;--tx:#F2F2F2;--mu:#8A8A8A;--ac:#FF4F5E;--ok:#3DDC84}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+header{padding:16px 18px 6px;display:flex;justify-content:space-between;align-items:baseline}
+header b{font:600 18px ui-monospace,Menlo,monospace}header b i{color:var(--ac);font-style:normal}
+header small{color:var(--mu)}
+main{padding:0 14px}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+.card h3{margin:0 0 6px;font-size:17px}
+.tag{display:inline-block;font:600 11px ui-monospace,monospace;color:var(--bg);background:var(--mu);border-radius:6px;padding:2px 7px;margin-right:6px;text-transform:uppercase}
+.tag.r{background:var(--ac)}.tag.g{background:var(--ok)}
+.lbl{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin-top:12px}
+.q{font-size:18px;font-weight:600;margin:4px 0}
+video,audio{width:100%;border-radius:12px;margin-top:10px;background:#000;max-height:60vh}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button,.btn{flex:1;min-width:46%;border:0;border-radius:12px;padding:14px 10px;font:600 15px system-ui;background:#2A2A2A;color:var(--tx);text-align:center}
+button.p,.btn.p{background:var(--ac);color:#fff}button.ok{background:var(--ok);color:#06210F}
+button:disabled{opacity:.4}
+a{color:var(--ac)}
+textarea{width:100%;min-height:90px;border-radius:12px;border:1px solid #333;background:#111;color:var(--tx);padding:10px;font:15px system-ui;margin-top:10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#141414;border-top:1px solid #222;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;border-radius:0;padding:12px 4px 10px;color:var(--mu);font-size:12px;min-width:0}
+nav button.on{color:var(--tx)}nav button span{display:block;font-size:20px}
+.bar{height:6px;background:#333;border-radius:3px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ac);width:0}
+.st{color:var(--mu);font-size:13px;margin-top:8px}
+.done{color:var(--ok)}
+.empty{color:var(--mu);text-align:center;padding:40px 10px}
+.rec{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.5}}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><b>carlos fonteles<i>▌</i></b><small id="who"></small></header>
+<main id="app"><div class="empty">Carregando…</div></main>
+<nav>
+ <button data-t="gravar" class="on"><span>●</span>Gravar</button>
+ <button data-t="aprovar"><span>✓</span>Aprovar <em id="nAprov"></em></button>
+ <button data-t="ideia"><span>✎</span>Ideia solta</button>
+</nav>
+<input type="file" id="fVid" accept="video/*" capture="user" class="hide">
+<input type="file" id="fGal" accept="video/*,image/*" class="hide">
+<script src="config.js"></script>
+<script>
+const SCOPE='https://www.googleapis.com/auth/drive';
+const API='https://www.googleapis.com/drive/v3';
+const ROOT='Fonteles App';
+let TOKEN=null, F={}, SEMANA=null, TAB='gravar', ALVO=null;
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- login (fluxo implícito por redirecionamento, funciona no atalho do iPhone)
+function login(){
+  const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  u.search=new URLSearchParams({client_id:CONFIG.clientId,redirect_uri:location.origin+location.pathname,response_type:'token',scope:SCOPE,include_granted_scopes:'true',login_hint:CONFIG.email||'',prompt:''});
+  location.href=u;
+}
+function pegaToken(){
+  if(location.hash.includes('access_token')){
+    const h=new URLSearchParams(location.hash.slice(1));
+    localStorage.tk=JSON.stringify({t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')-60)*1000});
+    history.replaceState(null,'',location.pathname);
+  }
+  try{const k=JSON.parse(localStorage.tk||'null');if(k&&k.exp>Date.now())TOKEN=k.t;}catch(e){}
+  return !!TOKEN;
+}
+async function g(path,opt={}){
+  const r=await fetch(path.startsWith('http')?path:API+path,{...opt,headers:{Authorization:'Bearer '+TOKEN,...(opt.headers||{})}});
+  if(r.status===401){localStorage.removeItem('tk');login();throw new Error('login');}
+  if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,200));
+  return r;
+}
+const q=s=>encodeURIComponent(s);
+async function pasta(nome,pai){
+  const r=await (await g(`/files?q=${q(`name='${nome}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${pai}' in parents`)}&fields=files(id)`)).json();
+  if(r.files.length)return r.files[0].id;
+  const c=await (await g('/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:nome,mimeType:'application/vnd.google-apps.folder',parents:[pai]})})).json();
+  return c.id;
+}
+async function lista(pid){
+  const r=await (await g(`/files?q=${q(`'${pid}' in parents and trashed=false`)}&fields=files(id,name,mimeType,size,createdTime)&orderBy=name&pageSize=200`)).json();
+  return r.files;
+}
+async function texto(id){return (await g(`/files/${id}?alt=media`)).text();}
+async function blobUrl(id){return URL.createObjectURL(await (await g(`/files/${id}?alt=media`)).blob());}
+function sobe(blob,nome,pid,onp){
+  return new Promise(async(ok,err)=>{
+    try{
+      const r=await g('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':blob.type||'application/octet-stream'},body:JSON.stringify({name:nome,parents:[pid]})});
+      const loc=r.headers.get('Location');
+      const x=new XMLHttpRequest();x.open('PUT',loc);
+      x.upload.onprogress=e=>e.lengthComputable&&onp&&onp(e.loaded/e.total);
+      x.onload=()=>x.status<300?ok(JSON.parse(x.responseText)):err(new Error(x.status));
+      x.onerror=()=>err(new Error('rede'));x.send(blob);
+    }catch(e){err(e)}
+  });
+}
+async function salvaJson(obj,nome,pid){return sobe(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}),nome,pid);}
+
+// ---------- início
+async function init(){
+  if(!CONFIG.clientId){app.innerHTML='<div class="empty">App ainda sem chave do Google.</div>';return;}
+  if(!pegaToken()){app.innerHTML=`<div class="card"><h3>Entrar</h3><p class="st">Entre com o Google da conta do Drive. Dura 1 hora; depois é um toque.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>`;return;}
+  try{
+    F.root=await pasta(ROOT,'root');
+    for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias'])F[n]=await pasta(n,F.root);
+    const fs=await lista(F.root);const s=fs.find(f=>f.name==='semana.json');
+    SEMANA=s?JSON.parse(await texto(s.id)):null;
+    $('#who').textContent=SEMANA?SEMANA.titulo||'':'';
+    contaAprov();render();
+  }catch(e){if(e.message!=='login')app.innerHTML=`<div class="empty">Erro: ${esc(e.message)}</div>`;}
+}
+async function contaAprov(){
+  const [p,a]=await Promise.all([lista(F['pra-aprovar']),lista(F.aprovacoes)]);
+  const feitos=new Set(a.map(x=>x.name.replace(/\.json$/,'')));
+  const n=p.filter(x=>x.mimeType.startsWith('video')&&!feitos.has(x.name)).length;
+  $('#nAprov').textContent=n?`(${n})`:'';return {p,feitos};
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));render();});
+function render(){({gravar:telaGravar,aprovar:telaAprovar,ideia:telaIdeia})[TAB]();scrollTo(0,0);}
+
+// ---------- GRAVAR
+async function telaGravar(){
+  if(!SEMANA){app.innerHTML='<div class="empty">Ainda não tem folha da semana. Ela chega toda sexta.</div>';return;}
+  const grav=await lista(F.gravacoes);
+  app.innerHTML=(SEMANA.aviso?`<div class="card st">${esc(SEMANA.aviso)}</div>`:'')+SEMANA.itens.map(it=>{
+    const n=grav.filter(f=>f.name.startsWith(it.id+'__')).length;
+    return `<div class="card" id="c-${it.id}">
+      <span class="tag ${n?'g':'r'}">${n?n+' enviado'+(n>1?'s':''):'a gravar'}</span><span class="tag">${esc(it.formato)}</span>
+      <h3>${esc(it.titulo)}</h3>
+      <div class="lbl">Pergunta pra você responder</div><div class="q">${esc(it.pergunta)}</div>
+      ${it.ideia?`<div class="lbl">Ideia</div><div>${esc(it.ideia)}</div>`:''}
+      ${it.ref?`<div class="lbl">Referência · ${esc(it.ref.perfil)}</div><div>${esc(it.ref.molde||'')}</div>
+      <div class="row"><button onclick="verRef('${it.id}')">▶ Ver referência</button><a class="btn" href="${esc(it.ref.link)}" target="_blank">Abrir no Insta</a></div><div id="rv-${it.id}"></div>`:''}
+      <div class="row">${it.tipo!=='audio'?`<button class="p" onclick="gravaVideo('${it.id}')">● Gravar vídeo</button>`:''}
+        <button onclick="gravaAudio('${it.id}',this)">🎙 ${it.tipo==='audio'?'Gravar áudio':'Só áudio'}</button>
+        <button onclick="daGaleria('${it.id}')">Da galeria</button></div>
+      <div id="up-${it.id}"></div></div>`;}).join('')
+    +(SEMANA.extra?`<div class="card st">${esc(SEMANA.extra)}</div>`:'');
+}
+async function verRef(id){
+  const it=SEMANA.itens.find(i=>i.id===id),box=$('#rv-'+id);
+  box.innerHTML='<div class="st">Baixando…</div>';
+  const fs=await lista(F.referencias);const f=fs.find(x=>x.name===it.ref.arquivo);
+  if(!f){box.innerHTML='<div class="st">Vídeo não está no Drive. Use "Abrir no Insta".</div>';return;}
+  box.innerHTML=`<video src="${await blobUrl(f.id)}" controls playsinline autoplay></video>`;
+}
+function gravaVideo(id){ALVO=id;$('#fVid').click();}
+function daGaleria(id){ALVO=id;$('#fGal').click();}
+$('#fVid').onchange=$('#fGal').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)envia(f,ALVO);};
+async function envia(blob,id,pid=F.gravacoes){
+  const box=$('#up-'+id);
+  const ext=(blob.name&&blob.name.split('.').pop())||(blob.type.includes('mp4')?'mp4':blob.type.includes('webm')?'webm':blob.type.includes('m4a')||blob.type.includes('aac')?'m4a':'bin');
+  const nome=`${id}__${new Date().toISOString().replace(/[:.]/g,'-')}.${ext}`;
+  box.innerHTML=`<div class="bar"><i></i></div><div class="st">Enviando ${(blob.size/1e6).toFixed(0)} MB… não feche o app.</div>`;
+  try{await sobe(blob,nome,pid,p=>box.querySelector('i').style.width=(p*100)+'%');
+    box.innerHTML='<div class="st done">✓ Enviado. O Editor pega daqui.</div>';
+    const t=$('#c-'+id+' .tag');if(t){t.className='tag g';t.textContent='enviado';}
+  }catch(e){box.innerHTML=`<div class="st">Falhou (${esc(e.message)}). <button onclick="envia(window._ult,'${id}')">Tentar de novo</button></div>`;window._ult=blob;}
+}
+let REC=null;
+async function gravaAudio(id,btn,pid){
+  if(REC){REC.stop();return;}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){alert('Sem acesso ao microfone');return;}
+  const mime=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':'audio/webm';
+  const ch=[];REC=new MediaRecorder(st,{mimeType:mime});
+  REC.ondataavailable=e=>ch.push(e.data);
+  REC.onstop=()=>{st.getTracks().forEach(t=>t.stop());REC=null;btn.classList.remove('rec');btn.textContent='🎙 Gravar de novo';
+    envia(new Blob(ch,{type:mime}),id,pid);};
+  REC.start();btn.classList.add('rec');btn.textContent='■ Parar e enviar';
+}
+
+// ---------- APROVAR
+async function telaAprovar(){
+  app.innerHTML='<div class="empty">Carregando…</div>';
+  const {p,feitos}=await contaAprov();
+  const vids=p.filter(x=>x.mimeType.startsWith('video')&&!feitos.has(x.name));
+  if(!vids.length){app.innerHTML='<div class="empty">Nada pra aprovar agora. Quando o Editor terminar um vídeo, ele aparece aqui.</div>';return;}
+  app.innerHTML=vids.map((v,i)=>`<div class="card" id="a-${i}"><h3>${esc(v.name.replace(/\.[^.]+$/,''))}</h3>
+    <div id="av-${i}"><button onclick="carregaAprov(${i})">▶ Ver vídeo</button></div>
+    <div class="lbl">Legenda</div><textarea id="lg-${i}" placeholder="Carregando legenda…"></textarea>
+    <div class="row"><button class="ok" onclick="decide(${i},'aprovado')">✓ Aprovar e postar</button><button onclick="decide(${i},'ajuste')">Pedir ajuste</button></div>
+    <textarea id="nt-${i}" class="hide" placeholder="O que ajustar?"></textarea><div id="as-${i}"></div></div>`).join('');
+  window._vids=vids;
+  vids.forEach(async(v,i)=>{const t=p.find(x=>x.name===v.name.replace(/\.[^.]+$/,'')+'.txt');$('#lg-'+i).value=t?await texto(t.id):'';$('#lg-'+i).placeholder='Legenda (pode editar)';});
+}
+async function carregaAprov(i){const b=$('#av-'+i);b.innerHTML='<div class="st">Baixando…</div>';b.innerHTML=`<video src="${await blobUrl(window._vids[i].id)}" controls playsinline></video>`;}
+async function decide(i,d){
+  const nt=$('#nt-'+i);
+  if(d==='ajuste'&&nt.classList.contains('hide')){nt.classList.remove('hide');nt.focus();return;}
+  if(d==='aprovado'&&!confirm('Aprovar e mandar postar este vídeo no @fonteles.co?'))return;
+  const v=window._vids[i];$('#as-'+i).innerHTML='<div class="st">Enviando…</div>';
+  await salvaJson({video:v.name,decisao:d,legenda:$('#lg-'+i).value,nota:nt.value,quando:new Date().toISOString()},v.name+'.json',F.aprovacoes);
+  $('#a-'+i).innerHTML=`<div class="st done">${d==='aprovado'?'✓ Aprovado. O Estúdio posta e te avisa no chat.':'✓ Ajuste pedido. Volta pra cá quando ficar pronto.'}</div>`;
+  contaAprov();
+}
+
+// ---------- IDEIA SOLTA
+function telaIdeia(){
+  app.innerHTML=`<div class="card"><h3>Ideia solta</h3><p class="st">Teve uma ideia de vídeo, viu algo na operação, quer mandar uma referência? Grava ou escreve. Chega no Estúdio.</p>
+  <div class="row"><button class="p" onclick="gravaAudio('ideia',this,F.ideias)">🎙 Gravar áudio</button><button onclick="ALVO='ideia';$('#fVid').click()">● Vídeo</button></div>
+  <textarea id="txIdeia" placeholder="Ou escreve aqui (pode colar link de reel)"></textarea>
+  <div class="row"><button onclick="mandaTexto()">Enviar texto</button></div><div id="up-ideia"></div></div>`;
+}
+async function mandaTexto(){const t=$('#txIdeia').value.trim();if(!t)return;
+  await sobe(new Blob([t],{type:'text/plain'}),`ideia__${new Date().toISOString().replace(/[:.]/g,'-')}.txt`,F.ideias);
+  $('#txIdeia').value='';$('#up-ideia').innerHTML='<div class="st done">✓ Enviado.</div>';}
+// vídeo de "ideia" vai pra pasta ideias
+const _env=envia;envia=(b,id,pid)=>_env(b,id,pid||(id==='ideia'?F.ideias:F.gravacoes));
+
+init();
+</script>
+</body>
+</html>
