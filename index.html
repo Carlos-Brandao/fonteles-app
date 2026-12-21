@@ -96,7 +96,14 @@ async function lista(pid){
   return r.files;
 }
 async function texto(id){return (await g(`/files/${id}?alt=media`)).text();}
-async function blobUrl(id){return URL.createObjectURL(await (await g(`/files/${id}?alt=media`)).blob());}
+async function blobUrl(id,box){
+  const r=await g(`/files/${id}?alt=media`);const tot=+r.headers.get('content-length')||0;
+  if(!box||!r.body)return URL.createObjectURL(await r.blob());
+  const rd=r.body.getReader(),parts=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;
+    box.innerHTML=`<div class="bar"><i style="width:${tot?n/tot*100:0}%"></i></div><div class="st">Baixando ${(n/1e6).toFixed(1)}${tot?' de '+(tot/1e6).toFixed(1):''} MB…</div>`;}
+  return URL.createObjectURL(new Blob(parts,{type:r.headers.get('content-type')||'video/mp4'}));
+}
 function sobe(blob,nome,pid,onp){
   return new Promise(async(ok,err)=>{
     try{
@@ -157,7 +164,7 @@ async function verRef(id){
   box.innerHTML='<div class="st">Baixando…</div>';
   const fs=await lista(F.referencias);const f=fs.find(x=>x.name===it.ref.arquivo);
   if(!f){box.innerHTML='<div class="st">Vídeo não está no Drive. Use "Abrir no Insta".</div>';return;}
-  box.innerHTML=`<video src="${await blobUrl(f.id)}" controls playsinline autoplay></video>`;
+  try{const u=await blobUrl(f.id,box);box.innerHTML=`<video src="${u}" controls playsinline autoplay></video>`;}catch(e){box.innerHTML=`<div class="st">Não baixou (${esc(e.message)}). Use "Abrir no Insta".</div>`;}
 }
 function gravaVideo(id){ALVO=id;$('#fVid').click();}
 function daGaleria(id){ALVO=id;$('#fGal').click();}
@@ -199,7 +206,7 @@ async function telaAprovar(){
   window._vids=vids;
   vids.forEach(async(v,i)=>{const t=p.find(x=>x.name===v.name.replace(/\.[^.]+$/,'')+'.txt');$('#lg-'+i).value=t?await texto(t.id):'';$('#lg-'+i).placeholder='Legenda (pode editar)';});
 }
-async function carregaAprov(i){const b=$('#av-'+i);b.innerHTML='<div class="st">Baixando…</div>';b.innerHTML=`<video src="${await blobUrl(window._vids[i].id)}" controls playsinline></video>`;}
+async function carregaAprov(i){const b=$('#av-'+i);b.innerHTML='<div class="st">Baixando…</div>';try{const u=await blobUrl(window._vids[i].id,b);b.innerHTML=`<video src="${u}" controls playsinline></video>`;}catch(e){b.innerHTML=`<div class="st">Não baixou (${esc(e.message)}). Tente de novo.</div>`;}}
 async function decide(i,d){
   const nt=$('#nt-'+i);
   if(d==='ajuste'&&nt.classList.contains('hide')){nt.classList.remove('hide');nt.focus();return;}
