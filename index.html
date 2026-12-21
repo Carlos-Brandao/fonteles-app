@@ -164,8 +164,9 @@ function daGaleria(id){ALVO=id;$('#fGal').click();}
 $('#fVid').onchange=$('#fGal').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)envia(f,ALVO);};
 async function envia(blob,id,pid=F.gravacoes){
   const box=$('#up-'+id);
-  const ext=(blob.name&&blob.name.split('.').pop())||(blob.type.includes('mp4')?'mp4':blob.type.includes('webm')?'webm':blob.type.includes('m4a')||blob.type.includes('aac')?'m4a':'bin');
-  const nome=`${id}__${new Date().toISOString().replace(/[:.]/g,'-')}.${ext}`;
+  const t=blob.type||'';
+  const ext=(blob.name&&blob.name.split('.').pop())||(t.startsWith('audio')?(t.includes('webm')?'webm':'m4a'):t.includes('webm')?'webm':t.includes('quicktime')?'mov':'mp4');
+  const nome=`${id}__${t.startsWith('audio')?'audio__':''}${new Date().toISOString().replace(/[:.]/g,'-')}.${ext}`;
   box.innerHTML=`<div class="bar"><i></i></div><div class="st">Enviando ${(blob.size/1e6).toFixed(0)} MB… não feche o app.</div>`;
   try{await sobe(blob,nome,pid,p=>box.querySelector('i').style.width=(p*100)+'%');
     box.innerHTML='<div class="st done">✓ Enviado. O Editor pega daqui.</div>';
