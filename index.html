@@ -39,6 +39,8 @@ nav button.on{color:var(--tx)}nav button span{display:block;font-size:20px}
 .bar{height:6px;background:#333;border-radius:3px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ac);width:0}
 .st{color:var(--mu);font-size:13px;margin-top:8px}
 .done{color:var(--ok)}
+input.in{width:100%;border-radius:12px;border:1px solid #333;background:#111;color:var(--tx);padding:10px;font:15px system-ui;margin-top:10px}
+.tag.i{background:#f5c542}.brf{border-left:3px solid #f5c542;padding:4px 10px;margin:8px 0;color:var(--mu);font-size:14px}
 .empty{color:var(--mu);text-align:center;padding:40px 10px}
 .rec{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.5}}
 .hide{display:none}
@@ -171,7 +173,7 @@ async function telaGravar(){
       <div class="lbl">Pergunta pra você responder</div><div class="q">${esc(it.pergunta)}</div>
       ${it.ideia?`<div class="lbl">Ideia</div><div>${esc(it.ideia)}</div>`:''}
       ${it.ref?`<div class="lbl">Referência · ${esc(it.ref.perfil)}</div><div>${esc(it.ref.molde||'')}</div>
-      <div class="row"><button onclick="verRef('${it.id}')">▶ Ver referência</button><a class="btn" href="${esc(it.ref.link)}" target="_blank">Abrir no Insta</a></div><div id="rv-${it.id}"></div>`:''}
+      <div class="row"><button onclick="verRef('${it.id}')">▶ Ver referência</button><a class="btn" href="${esc(it.ref.link)}" target="_blank">Abrir no ${rede(it.ref.link)}</a></div><div id="rv-${it.id}"></div>`:''}
       <div class="row">${it.tipo!=='audio'?`<button class="p" onclick="gravaVideo('${it.id}')">● Gravar vídeo</button>`:''}
         <button onclick="gravaAudio('${it.id}',this)">🎙 ${it.tipo==='audio'?'Gravar áudio':'Só áudio'}</button>
         <button onclick="daGaleria('${it.id}')">Da galeria</button></div>
@@ -179,6 +181,7 @@ async function telaGravar(){
     +(SEMANA.extra?`<div class="card st">${esc(SEMANA.extra)}</div>`:'');
 }
 function lista_(a){return a&&a.length?`<ul class="l">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';}
+const rede=l=>/tiktok/i.test(l||'')?'TikTok':'Insta';
 function cardRoteiro(it,n){
   const r=it.roteiro,d=it.desmonte||{},gc=d.gancho||{};
   const bt=t=>t.tipo==='video'?`<button class="p" onclick="prompter('${it.id}','${t.id}','video')">● Gravar com roteiro</button><button onclick="gravaVideo('${it.id}','${t.id}')">Câmera do iPhone</button>`
@@ -186,9 +189,10 @@ function cardRoteiro(it,n){
     :t.tipo==='camera'?`<button class="p" onclick="ALVO=['${it.id}','${t.id}'];$('#fCam').click()">● Câmera de trás</button><button onclick="daGaleria('${it.id}','${t.id}')">Da galeria</button>`
     :`<button class="p" onclick="daGaleria('${it.id}','${t.id}')">Mandar da galeria</button>`;
   return `<div class="card" id="c-${it.id}">
-    <span class="tag ${n?'g':'r'}">${n?n+' enviado'+(n>1?'s':''):'a gravar'}</span><span class="tag">${esc(it.formato)}</span>${r.duracao?`<span class="tag">${esc(r.duracao)}</span>`:''}
+    <span class="tag ${n?'g':'r'}">${n?n+' enviado'+(n>1?'s':''):'a gravar'}</span>${it.origem?'<span class="tag i">💡 sua ideia</span>':''}<span class="tag">${esc(it.formato)}</span>${r.duracao?`<span class="tag">${esc(r.duracao)}</span>`:''}
     <h3>${esc(it.titulo)}</h3>
-    ${it.ref?`<div class="row"><button onclick="verRef('${it.id}')">▶ Ver referência</button><a class="btn" href="${esc(it.ref.link)}" target="_blank">Abrir no Insta</a></div><div id="rv-${it.id}"></div>`:''}
+    ${it.origem&&it.origem.briefing?`<div class="brf">Seu briefing: ${esc(it.origem.briefing)}</div>`:''}
+    ${it.ref?`<div class="row"><button onclick="verRef('${it.id}')">▶ Ver referência</button><a class="btn" href="${esc(it.ref.link)}" target="_blank">Abrir no ${rede(it.ref.link)}</a></div><div id="rv-${it.id}"></div>`:''}
     <div class="lbl">Gancho · escolha um</div>
     ${(r.ganchos||[]).map(g=>`<div class="gk"><b>${esc(g.k)}</b>${esc(g.fala)}${g.tela?`<small>Na tela: ${esc(g.tela)}</small>`:''}</div>`).join('')}
     ${r.nota?`<div class="st">${esc(r.nota)}</div>`:''}
@@ -303,10 +307,45 @@ async function decide(i,d){
 
 // ---------- IDEIA SOLTA
 function telaIdeia(){
-  app.innerHTML=`<div class="card"><h3>Ideia solta</h3><p class="st">Teve uma ideia de vídeo, viu algo na operação, quer mandar uma referência? Grava ou escreve. Chega no Estúdio.</p>
+  const minhas=(SEMANA&&SEMANA.itens||[]).filter(i=>i.origem);
+  app.innerHTML=`<div class="card"><h3>Referência + briefing</h3><p class="st">Viu um reel ou TikTok bom? Manda o link e diz o que quer dele. Vira roteiro na aba Gravar, marcado 💡.</p>
+  <input class="in" id="lkRef" type="url" inputmode="url" placeholder="Link do reel ou TikTok">
+  <div class="row"><button onclick="colaLink()">📋 Colar link</button></div>
+  <textarea id="txBrf" placeholder="Briefing: o que você quer tirar desse vídeo? (o formato, o gancho, o assunto…)"></textarea>
+  <div class="row"><button id="btBrf" onclick="falaBrf(this)">🎙 Falar o briefing</button><span class="st" id="stBrf"></span></div>
+  <div class="row"><button class="p" onclick="mandaRef()">Mandar pro Estúdio</button></div><div id="up-ref"></div></div>
+  <div class="card"><h3>Direto do Insta ou TikTok</h3><p class="st">No vídeo: <b>Compartilhar → Fonteles ideia</b> (se não aparecer na fileira, toca em <b>Mais</b>). Fala o briefing e pronto.<br>Ainda não tem o atalho? Abre no iPhone: Arquivos › iCloud Drive › Fonteles › <b>Fonteles ideia</b> → Adicionar atalho.</p></div>
+  ${minhas.length?`<div class="card"><h3>Suas ideias na esteira</h3>${minhas.map(i=>`<div class="bl"><b>💡 ${esc(i.titulo)}</b><em>${esc((i.origem.criado||'').slice(0,10).split('-').reverse().join('/'))}</em></div>`).join('')}<p class="st">Gravar fica na aba Gravar.</p></div>`:''}
+  <div class="card"><h3>Ideia solta</h3><p class="st">Teve uma ideia de vídeo, viu algo na operação, quer mandar uma referência? Grava ou escreve. Chega no Estúdio.</p>
   <div class="row"><button class="p" onclick="gravaAudio('ideia',this,F.ideias)">🎙 Gravar áudio</button><button onclick="gravaVideo('ideia')">● Vídeo</button></div>
   <textarea id="txIdeia" placeholder="Ou escreve aqui (pode colar link de reel)"></textarea>
   <div class="row"><button onclick="mandaTexto()">Enviar texto</button></div><div id="up-ideia"></div></div>`;
+}
+let BRF=null;
+async function colaLink(){try{const t=await navigator.clipboard.readText();const m=(t||'').match(/https?:\/\/\S+/);$('#lkRef').value=m?m[0]:t;}catch(e){alert('Não consegui ler. Toca e segura no campo e escolhe Colar.');}}
+async function falaBrf(btn){
+  if(REC){REC.stop();return;}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){alert('Sem acesso ao microfone');return;}
+  const mime=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':'audio/webm';
+  const ch=[],ini=Date.now();REC=new MediaRecorder(st,{mimeType:mime});
+  REC.ondataavailable=e=>ch.push(e.data);
+  REC.onstop=()=>{st.getTracks().forEach(t=>t.stop());REC=null;BRF=new Blob(ch,{type:mime});
+    const s=Math.round((Date.now()-ini)/1000);btn.classList.remove('rec');btn.textContent='🎙 Falar de novo';
+    $('#stBrf').innerHTML=`<span class="done">✓ áudio de ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} pronto</span>`;};
+  REC.start();btn.classList.add('rec');btn.textContent='■ Parar';$('#stBrf').textContent='Gravando…';
+}
+async function mandaRef(){
+  const lk=$('#lkRef').value.trim(),tx=$('#txBrf').value.trim(),box=$('#up-ref');
+  if(REC){alert('Para a gravação do briefing primeiro.');return;}
+  if(!lk&&!tx&&!BRF){alert('Põe o link ou o briefing.');return;}
+  const st='ideia__'+new Date().toISOString().replace(/[:.]/g,'-');
+  try{
+    if(BRF){box.innerHTML='<div class="st">Enviando áudio…</div>';
+      await sobe(BRF,`${st}__audio.${BRF.type.includes('mp4')?'m4a':'webm'}`,F.ideias,p=>box.innerHTML=`<div class="bar"><i style="width:${p*100}%"></i></div>`);}
+    await sobe(new Blob([`link: ${lk}\nbriefing: ${tx}\n${BRF?'audio: 1\n':''}`],{type:'text/plain'}),st+'.txt',F.ideias);
+    BRF=null;$('#lkRef').value='';$('#txBrf').value='';$('#stBrf').textContent='';$('#btBrf').textContent='🎙 Falar o briefing';
+    box.innerHTML='<div class="st done">✓ Chegou no Estúdio. O roteiro aparece na aba Gravar com 💡.</div>';
+  }catch(e){box.innerHTML=`<div class="st">Não enviou (${esc(e.message)}). Tenta de novo.</div>`;}
 }
 async function mandaTexto(){const t=$('#txIdeia').value.trim();if(!t)return;
   await sobe(new Blob([t],{type:'text/plain'}),`ideia__${new Date().toISOString().replace(/[:.]/g,'-')}.txt`,F.ideias);
