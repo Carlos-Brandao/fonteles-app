@@ -45,6 +45,7 @@ input.in{width:100%;border-radius:12px;border:1px solid #333;background:#111;col
 .empty{color:var(--mu);text-align:center;padding:40px 10px}
 .rec{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.5}}
 .hide{display:none}
+.ck{display:block;margin-top:14px;font-weight:600}.ck input{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
 details{margin-top:12px;border-top:1px solid #262626;padding-top:10px}
 summary{font-weight:600;font-size:15px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
 summary:after{content:' ▾';color:var(--mu)}details[open] summary:after{content:' ▴'}
@@ -150,7 +151,7 @@ async function init(){
   if(!TOKEN){app.innerHTML=`<div class="card"><h3>Entrar</h3><p class="st">Entre com o Google da conta do Drive. Depois ele entra sozinho.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>`;return;}
   try{
     F.root=await pasta(ROOT,'root');
-    for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias'])F[n]=await pasta(n,F.root);
+    for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias','ensaios'])F[n]=await pasta(n,F.root);
     const fs=await lista(F.root);const s=fs.find(f=>f.name==='semana.json');
     SEMANA=s?JSON.parse(await texto(s.id)):null;
     $('#who').textContent=SEMANA?SEMANA.titulo||'':'';
@@ -214,6 +215,8 @@ function cardRoteiro(it,n,grav=[]){
     <span class="tag ${n?'g':'r'}">${n?n+' enviado'+(n>1?'s':''):'a gravar'}</span>${it.origem?'<span class="tag i">💡 sua ideia</span>':''}<span class="tag">${esc(it.formato)}</span>${r.duracao?`<span class="tag">${esc(r.duracao)}</span>`:''}
     <h3>${esc(it.titulo)}</h3>
     ${it.origem&&it.origem.briefing?`<div class="brf">Seu briefing: ${esc(it.origem.briefing)}</div>`:''}
+    ${it.ensaio?`<div class="row"><button class="ok" onclick="verEnsaio('${it.id}')">▶ Ver como fica</button></div><div id="en-${it.id}"></div>`:''}
+    ${it.faltas&&it.faltas.length?`<div class="lbl">Só você sabe</div>${lista_(it.faltas)}<div class="row"><button onclick="gravaAudio('lacuna__${it.id}',this,F.ideias)">🎙 Falar o que falta</button></div><div id="up-lacuna__${it.id}"></div>`:''}
     ${it.ref?`<div class="row"><button onclick="verRef('${it.id}')">▶ Ver referência</button><a class="btn" href="${esc(it.ref.link)}" target="_blank">Abrir no ${rede(it.ref.link)}</a></div><div id="rv-${it.id}"></div>`:''}
     <div class="lbl">Gancho · opções</div>
     ${(r.ganchos||[]).map(g=>`<div class="gk"><b>${esc(g.k)}</b>${esc(g.fala)}${g.tela?`<small>Na tela: ${esc(g.tela)}</small>`:''}</div>`).join('')}
@@ -221,7 +224,7 @@ function cardRoteiro(it,n,grav=[]){
     <div class="lbl">Tomadas</div>
     ${(r.tomadas||[]).map(t=>`<div class="tm"><b>${temTomada(it,t,grav)?'<span class="done">✓ </span>':''}${esc(t.nome)}</b><div class="st">${esc(t.como)}</div><div class="row">${bt(t)}</div></div>`).join('')}
     <div id="up-${it.id}"></div>
-    <details><summary>📝 Roteiro completo</summary>${(r.blocos||[]).map(b=>`<div class="bl"><b>${esc(b.nome)}</b><em>${esc(b.t)}</em><div>${esc(b.guia)}</div>${b.pergunta?`<div class="pq">↳ ${esc(b.pergunta)}</div>`:''}</div>`).join('')}</details>
+    <details><summary>📝 Roteiro completo</summary>${(r.blocos||[]).map(b=>`<div class="bl"><b>${esc(b.nome)}</b><em>${esc(b.t)}</em><div>${esc(b.fala||b.guia)}</div>${b.pergunta?`<div class="pq">↳ ${esc(b.pergunta)}</div>`:''}</div>`).join('')}</details>
     ${it.desmonte?`<details><summary>🔍 Desmonte da referência${it.ref?' · '+esc(it.ref.perfil):''}</summary>
       ${d.numeros?`<div class="st">${esc(d.numeros)}</div>`:''}
       <div class="lbl">Gancho dele</div><div class="gk">${esc(gc.fala)}${gc.tela?`<small>Na tela: ${esc(gc.tela)}</small>`:''}${gc.imagem?`<small>Imagem: ${esc(gc.imagem)}</small>`:''}</div>
@@ -238,7 +241,7 @@ let PR=null;
 async function prompter(id,tid,modo){
   const it=SEMANA.itens.find(i=>i.id===id),r=it.roteiro,t=r.tomadas.find(x=>x.id===tid);
   const itens=t.prompter==='pergunta'?[{k:'Pergunta',t:it.pergunta}]:t.prompter==='ganchos'?(r.ganchos||[]).map(g=>({k:'Gancho '+g.k,v:g.k,t:g.fala,p:g.tela?'Na tela: '+g.tela:''}))
-    :(r.blocos||[]).filter(b=>b.guia&&!/^(Gancho|Respiro)$/.test(b.nome)).map(b=>({k:b.nome+' · '+b.t,t:b.guia,p:b.pergunta}));
+    :(r.blocos||[]).filter(b=>(b.fala||b.guia)&&!/^(Gancho|Respiro)$/.test(b.nome)).map(b=>({k:b.nome+' · '+b.t,t:b.fala||b.guia,p:b.pergunta}));
   let st;
   try{st=await navigator.mediaDevices.getUserMedia(modo==='video'?{video:{facingMode:'user',width:{ideal:1080},height:{ideal:1920}},audio:true}:{audio:true});}
   catch(e){if(modo==='video'){alert('Sem acesso à câmera aqui. Vou abrir a câmera do iPhone.');gravaVideo(id,tid);}else alert('Sem acesso ao microfone.');return;}
@@ -273,6 +276,12 @@ async function verRef(id){
   const fs=await lista(F.referencias);const f=fs.find(x=>x.name===it.ref.arquivo);
   if(!f){box.innerHTML='<div class="st">Vídeo não está no Drive. Use "Abrir no Insta".</div>';return;}
   try{const u=await blobUrl(f.id,box);box.innerHTML=`<video src="${u}" controls playsinline autoplay></video>`;}catch(e){box.innerHTML=`<div class="st">Não baixou (${esc(e.message)}). Use "Abrir no Insta".</div>`;}
+}
+async function verEnsaio(id){
+  const it=SEMANA.itens.find(i=>i.id===id),box=$('#en-'+id);box.innerHTML='<div class="st">Baixando…</div>';
+  try{const f=(await lista(F.ensaios)).find(x=>x.name===it.ensaio);if(!f)throw new Error('ainda subindo pro Drive');
+    const u=await blobUrl(f.id,box);box.innerHTML=`<video src="${u}" controls playsinline autoplay></video><div class="st">Ensaio: boneco e voz de robô só pra você ver a ideia. Nunca é postado.</div>`;}
+  catch(e){box.innerHTML=`<div class="st">Não abriu (${esc(e.message)}). Tenta de novo.</div>`;}
 }
 function gravaVideo(id,tag){ALVO=[id,tag];$('#fVid').click();}
 function daGaleria(id,tag){ALVO=[id,tag];$('#fGal').click();}
@@ -309,7 +318,7 @@ async function envia(blob,id,pid=F.gravacoes,tag){
   if(!box)return guardaESobe(blob,nome,pid);
   box.innerHTML=`<div class="bar"><i></i></div><div class="st">Enviando ${(blob.size/1e6).toFixed(0)} MB… não feche o app.</div>`;
   try{await guardaESobe(blob,nome,pid,p=>box.querySelector('i').style.width=(p*100)+'%');
-    box.innerHTML='<div class="st done">✓ Enviado. O Editor pega daqui.</div>';
+    box.innerHTML='<div class="st done">✓ Enviado. '+(id.startsWith('lacuna__')?'O ensaio volta completo em uns minutos.':'O Editor pega daqui.')+'</div>';
     const t=$('#c-'+id+' .tag');if(t){t.className='tag g';t.textContent='enviado';}
   }catch(e){box.innerHTML=`<div class="st">Não enviou agora. A tomada está guardada no celular. <button onclick="this.parentNode.remove();reenvia()">Tentar de novo</button></div>`;}
 }
@@ -334,18 +343,24 @@ async function telaAprovar(){
   app.innerHTML=vids.map((v,i)=>`<div class="card" id="a-${i}"><h3>${esc(v.name.replace(/\.[^.]+$/,''))}</h3>
     <div id="av-${i}"><button onclick="carregaAprov(${i})">▶ Ver vídeo</button></div>
     <div class="lbl">Legenda</div><textarea id="lg-${i}" placeholder="Carregando legenda…"></textarea>
-    <div class="row"><button class="ok" onclick="decide(${i},'aprovado')">✓ Aprovar e postar</button><button onclick="decide(${i},'ajuste')">Pedir ajuste</button></div>
+    <label class="ck"><input type="checkbox" id="xk-${i}" checked onchange="$('#xt-${i}').classList.toggle('hide',!this.checked);contaX(${i})"> Postar também no X</label>
+    <textarea id="xt-${i}" placeholder="Texto do X" oninput="contaX(${i})"></textarea><div class="st" id="xc-${i}"></div>
+    <div class="row"><button class="ok" id="ok-${i}" onclick="decide(${i},'aprovado')">✓ Aprovar e postar</button><button onclick="decide(${i},'ajuste')">Pedir ajuste</button></div>
     <textarea id="nt-${i}" class="hide" placeholder="O que ajustar?"></textarea><div id="as-${i}"></div></div>`).join('');
   window._vids=vids;
-  vids.forEach(async(v,i)=>{const t=p.find(x=>x.name===v.name.replace(/\.[^.]+$/,'')+'.txt');$('#lg-'+i).value=t?await texto(t.id):'';$('#lg-'+i).placeholder='Legenda (pode editar)';});
+  vids.forEach(async(v,i)=>{const t=p.find(x=>x.name===v.name.replace(/\.[^.]+$/,'')+'.txt');$('#lg-'+i).value=t?await texto(t.id):'';$('#lg-'+i).placeholder='Legenda (pode editar)';$('#xt-'+i).value=textoX($('#lg-'+i).value);contaX(i);});
 }
+// X: o mesmo vídeo, com os primeiros parágrafos da legenda que cabem em 280
+function textoX(l){let o='';for(const p of l.trim().split(/\n\s*\n/)){const n=o?o+'\n\n'+p:p;if([...n].length>280)break;o=n;}return o||[...l.trim()].slice(0,279).join('');}
+function contaX(i){const on=$('#xk-'+i).checked,n=[...$('#xt-'+i).value].length;$('#xc-'+i).textContent=on?n+' de 280'+(n>280?': passou, corta um pouco':''):'';$('#ok-'+i).textContent=on?'✓ Aprovar: Insta e X':'✓ Aprovar: só Insta';$('#ok-'+i).disabled=on&&n>280;}
 async function carregaAprov(i){const b=$('#av-'+i);b.innerHTML='<div class="st">Baixando…</div>';try{const u=await blobUrl(window._vids[i].id,b);b.innerHTML=`<video src="${u}" controls playsinline></video>`;}catch(e){b.innerHTML=`<div class="st">Não baixou (${esc(e.message)}). Tente de novo.</div>`;}}
 async function decide(i,d){
   const nt=$('#nt-'+i);
   if(d==='ajuste'&&nt.classList.contains('hide')){nt.classList.remove('hide');nt.focus();return;}
-  if(d==='aprovado'&&!confirm('Aprovar e mandar postar este vídeo no @fonteles.co?'))return;
+  const noX=$('#xk-'+i).checked,tx=$('#xt-'+i).value.trim();
+  if(d==='aprovado'&&!confirm('Aprovar e mandar postar este vídeo no Instagram @fonteles.co'+(noX?' e no X @Fonteles_co':'')+'?'))return;
   const v=window._vids[i];$('#as-'+i).innerHTML='<div class="st">Enviando…</div>';
-  await salvaJson({video:v.name,decisao:d,legenda:$('#lg-'+i).value,nota:nt.value,quando:new Date().toISOString()},v.name+'.json',F.aprovacoes);
+  await salvaJson({video:v.name,decisao:d,legenda:$('#lg-'+i).value,nota:nt.value,x:{postar:noX,texto:noX?tx:''},quando:new Date().toISOString()},v.name+'.json',F.aprovacoes);
   $('#a-'+i).innerHTML=`<div class="st done">${d==='aprovado'?'✓ Aprovado. O Estúdio posta e te avisa no chat.':'✓ Ajuste pedido. Volta pra cá quando ficar pronto.'}</div>`;
   contaAprov();
 }
