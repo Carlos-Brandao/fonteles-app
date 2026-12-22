@@ -70,6 +70,7 @@ ul.l{margin:6px 0 0;padding-left:18px}ul.l li{margin:3px 0}
  <button data-t="ideia"><span>✎</span>Ideia solta</button>
 </nav>
 <input type="file" id="fVid" accept="video/*" capture="user" class="hide">
+<input type="file" id="fCam" accept="video/*" capture="environment" class="hide">
 <input type="file" id="fGal" accept="video/*,image/*" multiple class="hide">
 <script src="config.js"></script>
 <script>
@@ -182,6 +183,7 @@ function cardRoteiro(it,n){
   const r=it.roteiro,d=it.desmonte||{},gc=d.gancho||{};
   const bt=t=>t.tipo==='video'?`<button class="p" onclick="prompter('${it.id}','${t.id}','video')">● Gravar com roteiro</button><button onclick="gravaVideo('${it.id}','${t.id}')">Câmera do iPhone</button>`
     :t.tipo==='audio'?`<button class="p" onclick="prompter('${it.id}','${t.id}','audio')">🎙 Gravar com roteiro</button>`
+    :t.tipo==='camera'?`<button class="p" onclick="ALVO=['${it.id}','${t.id}'];$('#fCam').click()">● Câmera de trás</button><button onclick="daGaleria('${it.id}','${t.id}')">Da galeria</button>`
     :`<button class="p" onclick="daGaleria('${it.id}','${t.id}')">Mandar da galeria</button>`;
   return `<div class="card" id="c-${it.id}">
     <span class="tag ${n?'g':'r'}">${n?n+' enviado'+(n>1?'s':''):'a gravar'}</span><span class="tag">${esc(it.formato)}</span>${r.duracao?`<span class="tag">${esc(r.duracao)}</span>`:''}
@@ -209,7 +211,7 @@ function cardRoteiro(it,n){
 let PR=null;
 async function prompter(id,tid,modo){
   const it=SEMANA.itens.find(i=>i.id===id),r=it.roteiro,t=r.tomadas.find(x=>x.id===tid);
-  const itens=t.prompter==='ganchos'?(r.ganchos||[]).map(g=>({k:'Gancho '+g.k,v:g.k,t:g.fala,p:g.tela?'Na tela: '+g.tela:''}))
+  const itens=t.prompter==='pergunta'?[{k:'Pergunta',t:it.pergunta}]:t.prompter==='ganchos'?(r.ganchos||[]).map(g=>({k:'Gancho '+g.k,v:g.k,t:g.fala,p:g.tela?'Na tela: '+g.tela:''}))
     :(r.blocos||[]).filter(b=>b.guia&&!/^(Gancho|Respiro)$/.test(b.nome)).map(b=>({k:b.nome+' · '+b.t,t:b.guia,p:b.pergunta}));
   let st;
   try{st=await navigator.mediaDevices.getUserMedia(modo==='video'?{video:{facingMode:'user',width:{ideal:1080},height:{ideal:1920}},audio:true}:{audio:true});}
@@ -248,7 +250,7 @@ async function verRef(id){
 }
 function gravaVideo(id,tag){ALVO=[id,tag];$('#fVid').click();}
 function daGaleria(id,tag){ALVO=[id,tag];$('#fGal').click();}
-$('#fVid').onchange=$('#fGal').onchange=e=>{const fs=[...e.target.files];e.target.value='';fs.forEach(f=>envia(f,ALVO[0],undefined,ALVO[1]));};
+$('#fVid').onchange=$('#fGal').onchange=$('#fCam').onchange=e=>{const fs=[...e.target.files];e.target.value='';fs.forEach(f=>envia(f,ALVO[0],undefined,ALVO[1]));};
 async function envia(blob,id,pid=F.gravacoes,tag){
   const box0=$('#up-'+id);let box=null;
   if(box0){box=document.createElement('div');box0.appendChild(box);}
