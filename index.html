@@ -41,6 +41,7 @@ nav button.on{color:var(--tx)}nav button span{display:block;font-size:20px}
 .done{color:var(--ok)}
 input.in{width:100%;border-radius:12px;border:1px solid #333;background:#111;color:var(--tx);padding:10px;font:15px system-ui;margin-top:10px}
 .tag.i{background:#f5c542}.brf{border-left:3px solid #f5c542;padding:4px 10px;margin:8px 0;color:var(--mu);font-size:14px}
+.nx{border:1px solid var(--ac)}details.card>summary{list-style:none;font-weight:600;display:flex;justify-content:space-between;gap:10px}details.card>summary::-webkit-details-marker{display:none}details.card>summary small{color:var(--mu);font-weight:400;white-space:nowrap}details.card .card{padding:0;margin:8px 0 0}.sec{color:var(--mu);font:600 12px system-ui;text-transform:uppercase;letter-spacing:.04em;margin:22px 4px 0}#fila:empty{display:none}
 .empty{color:var(--mu);text-align:center;padding:40px 10px}
 .rec{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.5}}
 .hide{display:none}
@@ -65,6 +66,7 @@ ul.l{margin:6px 0 0;padding-left:18px}ul.l li{margin:3px 0}
 </head>
 <body>
 <header><b>carlos fonteles<i>▌</i></b><small id="who"></small></header>
+<div id="fila" class="card st" style="margin:12px 14px"></div>
 <main id="app"><div class="empty">Carregando…</div></main>
 <nav>
  <button data-t="gravar" class="on"><span>●</span>Gravar</button>
@@ -84,15 +86,17 @@ const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // ---------- login (fluxo implícito por redirecionamento, funciona no atalho do iPhone)
-function login(){
+function login(quieto){
   const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  u.search=new URLSearchParams({client_id:CONFIG.clientId,redirect_uri:location.origin+location.pathname,response_type:'token',scope:SCOPE,include_granted_scopes:'true',login_hint:CONFIG.email||'',prompt:''});
+  u.search=new URLSearchParams({client_id:CONFIG.clientId,redirect_uri:location.origin+location.pathname,response_type:'token',scope:SCOPE,include_granted_scopes:'true',login_hint:CONFIG.email||'',prompt:quieto?'none':''});
   location.href=u;
 }
 function pegaToken(){
+  if(/[#&]error=/.test(location.hash)){sessionStorage.semQuieto='1';history.replaceState(null,'',location.pathname);}
   if(location.hash.includes('access_token')){
     const h=new URLSearchParams(location.hash.slice(1));
     localStorage.tk=JSON.stringify({t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')-60)*1000});
+    localStorage.entrou='1';delete sessionStorage.semQuieto;
     history.replaceState(null,'',location.pathname);
   }
   try{const k=JSON.parse(localStorage.tk||'null');if(k&&k.exp>Date.now())TOKEN=k.t;}catch(e){}
@@ -100,7 +104,7 @@ function pegaToken(){
 }
 async function g(path,opt={}){
   const r=await fetch(path.startsWith('http')?path:API+path,{...opt,headers:{Authorization:'Bearer '+TOKEN,...(opt.headers||{})}});
-  if(r.status===401){localStorage.removeItem('tk');login();throw new Error('login');}
+  if(r.status===401){localStorage.removeItem('tk');if(!PR&&!REC)login();throw new Error('login');}
   if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,200));
   return r;
 }
@@ -141,14 +145,16 @@ async function salvaJson(obj,nome,pid){return sobe(new Blob([JSON.stringify(obj,
 // ---------- início
 async function init(){
   if(!CONFIG.clientId){app.innerHTML='<div class="empty">App ainda sem chave do Google.</div>';return;}
-  if(!pegaToken()){app.innerHTML=`<div class="card"><h3>Entrar</h3><p class="st">Entre com o Google da conta do Drive. Dura 1 hora; depois é um toque.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>`;return;}
+  const jaEntrou=localStorage.entrou||localStorage.tk;
+  if(!pegaToken()&&jaEntrou&&!sessionStorage.semQuieto&&navigator.onLine!==false){app.innerHTML='<div class="empty">Entrando…</div>';sessionStorage.semQuieto='1';login(true);return;}
+  if(!TOKEN){app.innerHTML=`<div class="card"><h3>Entrar</h3><p class="st">Entre com o Google da conta do Drive. Depois ele entra sozinho.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>`;return;}
   try{
     F.root=await pasta(ROOT,'root');
     for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias'])F[n]=await pasta(n,F.root);
     const fs=await lista(F.root);const s=fs.find(f=>f.name==='semana.json');
     SEMANA=s?JSON.parse(await texto(s.id)):null;
     $('#who').textContent=SEMANA?SEMANA.titulo||'':'';
-    contaAprov();render();
+    contaAprov();render();reenvia();
   }catch(e){if(e.message!=='login')app.innerHTML=`<div class="empty">Erro: ${esc(e.message)}</div>`;}
 }
 async function contaAprov(){
@@ -161,12 +167,29 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{TAB=b.dataset.
 function render(){({gravar:telaGravar,aprovar:telaAprovar,ideia:telaIdeia})[TAB]();scrollTo(0,0);}
 
 // ---------- GRAVAR
+const obrig=it=>((it.roteiro&&it.roteiro.tomadas)||[]).filter(t=>!/^opcional/i.test(t.nome));
+const temTomada=(it,t,g)=>g.some(f=>f.name.startsWith(it.id+'__')&&f.name.slice(it.id.length+2).replace(/^audio__/,'').startsWith(t.id));
+const precisaGravar=it=>!it.roteiro||obrig(it).length>0;
+const pronto=(it,g)=>it.roteiro?obrig(it).every(t=>temTomada(it,t,g)):g.some(f=>f.name.startsWith(it.id+'__'));
 async function telaGravar(){
   if(!SEMANA){app.innerHTML='<div class="empty">Ainda não tem folha da semana. Ela chega toda sexta.</div>';return;}
-  const grav=await lista(F.gravacoes);
-  app.innerHTML=(SEMANA.aviso?`<div class="card st">${esc(SEMANA.aviso)}</div>`:'')+SEMANA.itens.map(it=>{
+  const [grav,{p,feitos}]=await Promise.all([lista(F.gravacoes),contaAprov()]);
+  const esp=p.filter(x=>x.mimeType.startsWith('video')&&!feitos.has(x.name)).length;
+  const todos=SEMANA.itens.filter(precisaGravar),ids=SEMANA.foco||todos.slice(0,3).map(i=>i.id);
+  const foco=ids.map(i=>todos.find(x=>x.id===i)).filter(Boolean),resto=todos.filter(i=>!foco.includes(i));
+  const falta=foco.filter(i=>!pronto(i,grav)),prox=falta[0];
+  const card=it=>cardItem(it,grav);
+  const dobra=it=>`<details class="card"><summary><span>${pronto(it,grav)?'✓ ':''}${esc(it.titulo)}</span><small>${esc(it.formato.split(/[,+]/)[0])}</small></summary>${card(it)}</details>`;
+  app.innerHTML=(esp?`<div class="card"><h3>${esp} vídeo${esp>1?'s':''} esperando seu OK</h3><div class="row"><button class="ok" onclick="document.querySelector('nav [data-t=aprovar]').click()">Ver agora</button></div></div>`:'')
+    +(prox?`<div class="sec">Grava este agora · ${foco.length-falta.length+1} de ${foco.length}</div>${card(prox).replace('class="card"','class="card nx"')}`
+      :`<div class="card"><h3>✓ Semana gravada</h3><p class="st">O Editor monta e o vídeo aparece em Aprovar. O que vier abaixo é extra.</p></div>`)
+    +(foco.length>1?`<div class="sec">Os outros da semana</div>${foco.filter(i=>i!==prox).map(dobra).join('')}`:'')
+    +(resto.length?`<div class="sec">Se sobrar gás</div>${resto.map(dobra).join('')}`:'')
+    +(SEMANA.aviso?`<div class="card st">${esc(SEMANA.aviso)}</div>`:'')+(SEMANA.extra?`<details class="card"><summary>Dicas de legenda e ordem</summary><p class="st">${esc(SEMANA.extra)}</p></details>`:'');
+}
+function cardItem(it,grav){
     const n=grav.filter(f=>f.name.startsWith(it.id+'__')).length;
-    if(it.roteiro)return cardRoteiro(it,n);
+    if(it.roteiro)return cardRoteiro(it,n,grav);
     return `<div class="card" id="c-${it.id}">
       <span class="tag ${n?'g':'r'}">${n?n+' enviado'+(n>1?'s':''):'a gravar'}</span><span class="tag">${esc(it.formato)}</span>
       <h3>${esc(it.titulo)}</h3>
@@ -177,12 +200,11 @@ async function telaGravar(){
       <div class="row">${it.tipo!=='audio'?`<button class="p" onclick="gravaVideo('${it.id}')">● Gravar vídeo</button>`:''}
         <button onclick="gravaAudio('${it.id}',this)">🎙 ${it.tipo==='audio'?'Gravar áudio':'Só áudio'}</button>
         <button onclick="daGaleria('${it.id}')">Da galeria</button></div>
-      <div id="up-${it.id}"></div></div>`;}).join('')
-    +(SEMANA.extra?`<div class="card st">${esc(SEMANA.extra)}</div>`:'');
+      <div id="up-${it.id}"></div></div>`;
 }
 function lista_(a){return a&&a.length?`<ul class="l">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';}
 const rede=l=>/tiktok/i.test(l||'')?'TikTok':'Insta';
-function cardRoteiro(it,n){
+function cardRoteiro(it,n,grav=[]){
   const r=it.roteiro,d=it.desmonte||{},gc=d.gancho||{};
   const bt=t=>t.tipo==='video'?`<button class="p" onclick="prompter('${it.id}','${t.id}','video')">● Gravar com roteiro</button><button onclick="gravaVideo('${it.id}','${t.id}')">Câmera do iPhone</button>`
     :t.tipo==='audio'?`<button class="p" onclick="prompter('${it.id}','${t.id}','audio')">🎙 Gravar com roteiro</button>`
@@ -193,11 +215,11 @@ function cardRoteiro(it,n){
     <h3>${esc(it.titulo)}</h3>
     ${it.origem&&it.origem.briefing?`<div class="brf">Seu briefing: ${esc(it.origem.briefing)}</div>`:''}
     ${it.ref?`<div class="row"><button onclick="verRef('${it.id}')">▶ Ver referência</button><a class="btn" href="${esc(it.ref.link)}" target="_blank">Abrir no ${rede(it.ref.link)}</a></div><div id="rv-${it.id}"></div>`:''}
-    <div class="lbl">Gancho · escolha um</div>
+    <div class="lbl">Gancho · opções</div>
     ${(r.ganchos||[]).map(g=>`<div class="gk"><b>${esc(g.k)}</b>${esc(g.fala)}${g.tela?`<small>Na tela: ${esc(g.tela)}</small>`:''}</div>`).join('')}
     ${r.nota?`<div class="st">${esc(r.nota)}</div>`:''}
     <div class="lbl">Tomadas</div>
-    ${(r.tomadas||[]).map(t=>`<div class="tm"><b>${esc(t.nome)}</b><div class="st">${esc(t.como)}</div><div class="row">${bt(t)}</div></div>`).join('')}
+    ${(r.tomadas||[]).map(t=>`<div class="tm"><b>${temTomada(it,t,grav)?'<span class="done">✓ </span>':''}${esc(t.nome)}</b><div class="st">${esc(t.como)}</div><div class="row">${bt(t)}</div></div>`).join('')}
     <div id="up-${it.id}"></div>
     <details><summary>📝 Roteiro completo</summary>${(r.blocos||[]).map(b=>`<div class="bl"><b>${esc(b.nome)}</b><em>${esc(b.t)}</em><div>${esc(b.guia)}</div>${b.pergunta?`<div class="pq">↳ ${esc(b.pergunta)}</div>`:''}</div>`).join('')}</details>
     ${it.desmonte?`<details><summary>🔍 Desmonte da referência${it.ref?' · '+esc(it.ref.perfil):''}</summary>
@@ -244,7 +266,7 @@ function prRec(){
     PR.env++;envia(new Blob(ch,{type:tp}),PR.id,undefined,tag);prMostra();};
   rec.start(1000);PR.rec=rec;PR.ini=Date.now();$('#pr .rb').classList.add('on');PR.tk=setInterval(prMostra,500);prMostra();
 }
-function prFecha(){if(!PR)return;if(PR.rec){PR.rec.onstop=null;PR.rec.stop();}clearInterval(PR.tk);PR.st.getTracks().forEach(t=>t.stop());$('#pr').remove();PR=null;}
+function prFecha(){if(!PR)return;if(PR.rec){PR.rec.onstop=null;PR.rec.stop();}clearInterval(PR.tk);PR.st.getTracks().forEach(t=>t.stop());$('#pr').remove();PR=null;setTimeout(()=>{if(!VOO.size){reenvia();if(TAB==='gravar')render();}},400);}
 async function verRef(id){
   const it=SEMANA.itens.find(i=>i.id===id),box=$('#rv-'+id);
   box.innerHTML='<div class="st">Baixando…</div>';
@@ -255,18 +277,41 @@ async function verRef(id){
 function gravaVideo(id,tag){ALVO=[id,tag];$('#fVid').click();}
 function daGaleria(id,tag){ALVO=[id,tag];$('#fGal').click();}
 $('#fVid').onchange=$('#fGal').onchange=$('#fCam').onchange=e=>{const fs=[...e.target.files];e.target.value='';fs.forEach(f=>envia(f,ALVO[0],undefined,ALVO[1]));};
+// ---------- fila: a tomada fica guardada no celular até chegar no Drive
+const VOO=new Set();
+const banco=()=>new Promise((ok,er)=>{const r=indexedDB.open('fonteles',1);r.onupgradeneeded=()=>r.result.createObjectStore('fila',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error);});
+async function fila(modo,f){const d=await banco();try{return await new Promise((ok,er)=>{const t=d.transaction('fila',modo),q=f(t.objectStore('fila'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>er(t.error);});}finally{d.close();}}
+async function guardaESobe(blob,nome,pid,onp){
+  let k=null;try{k=await fila('readwrite',o=>o.add({blob,nome,pid}));VOO.add(k);}catch(e){}
+  try{const r=await sobe(blob,nome,pid,onp);if(k!==null)await fila('readwrite',o=>o.delete(k)).catch(()=>{});return r;}
+  finally{if(k!==null)VOO.delete(k);}
+}
+async function reenvia(){
+  const cx=$('#fila');let ks=[];try{ks=await fila('readonly',o=>o.getAllKeys());}catch(e){return;}
+  ks=ks.filter(k=>!VOO.has(k));if(!ks.length){cx.innerHTML='';return;}
+  let n=0;
+  for(const k of ks){
+    if(VOO.has(k))continue;VOO.add(k);
+    try{const x=await fila('readonly',o=>o.get(k));if(!x)continue;
+      cx.textContent=`Enviando tomada guardada ${n+1} de ${ks.length}… não feche o app.`;
+      await sobe(x.blob,x.nome,x.pid);await fila('readwrite',o=>o.delete(k));n++;
+    }catch(e){cx.innerHTML=`${ks.length-n} tomada(s) guardada(s) no celular, ainda sem enviar. <div class="row"><button onclick="reenvia()">Enviar agora</button></div>`;return;}
+    finally{VOO.delete(k);}
+  }
+  cx.innerHTML='<span class="done">✓ Tomadas guardadas enviadas.</span>';if(TAB==='gravar'&&!PR&&!REC)render();
+}
 async function envia(blob,id,pid=F.gravacoes,tag){
   const box0=$('#up-'+id);let box=null;
   if(box0){box=document.createElement('div');box0.appendChild(box);}
   const t=blob.type||'';
   const ext=(blob.name&&blob.name.split('.').pop())||(t.startsWith('audio')?(t.includes('webm')?'webm':'m4a'):t.includes('webm')?'webm':t.includes('quicktime')?'mov':'mp4');
   const nome=`${id}__${t.startsWith('audio')?'audio__':''}${tag?tag.replace(/[^\w-]/g,'')+'__':''}${new Date().toISOString().replace(/[:.]/g,'-')}.${ext}`;
-  if(!box)return sobe(blob,nome,pid);
+  if(!box)return guardaESobe(blob,nome,pid);
   box.innerHTML=`<div class="bar"><i></i></div><div class="st">Enviando ${(blob.size/1e6).toFixed(0)} MB… não feche o app.</div>`;
-  try{await sobe(blob,nome,pid,p=>box.querySelector('i').style.width=(p*100)+'%');
+  try{await guardaESobe(blob,nome,pid,p=>box.querySelector('i').style.width=(p*100)+'%');
     box.innerHTML='<div class="st done">✓ Enviado. O Editor pega daqui.</div>';
     const t=$('#c-'+id+' .tag');if(t){t.className='tag g';t.textContent='enviado';}
-  }catch(e){box.innerHTML=`<div class="st">Falhou (${esc(e.message)}). <button onclick="envia(...window._ult)">Tentar de novo</button></div>`;window._ult=[blob,id,pid,tag];}
+  }catch(e){box.innerHTML=`<div class="st">Não enviou agora. A tomada está guardada no celular. <button onclick="this.parentNode.remove();reenvia()">Tentar de novo</button></div>`;}
 }
 let REC=null;
 async function gravaAudio(id,btn,pid){
@@ -340,15 +385,16 @@ async function mandaRef(){
   if(!lk&&!tx&&!BRF){alert('Põe o link ou o briefing.');return;}
   const st='ideia__'+new Date().toISOString().replace(/[:.]/g,'-');
   try{
-    if(BRF){box.innerHTML='<div class="st">Enviando áudio…</div>';
-      await sobe(BRF,`${st}__audio.${BRF.type.includes('mp4')?'m4a':'webm'}`,F.ideias,p=>box.innerHTML=`<div class="bar"><i style="width:${p*100}%"></i></div>`);}
-    await sobe(new Blob([`link: ${lk}\nbriefing: ${tx}\n${BRF?'audio: 1\n':''}`],{type:'text/plain'}),st+'.txt',F.ideias);
+    box.innerHTML='<div class="st">Enviando…</div>';
+    const au=BRF?guardaESobe(BRF,`${st}__audio.${BRF.type.includes('mp4')?'m4a':'webm'}`,F.ideias,p=>box.innerHTML=`<div class="bar"><i style="width:${p*100}%"></i></div>`):null;
+    const rs=await Promise.allSettled([au,guardaESobe(new Blob([`link: ${lk}\nbriefing: ${tx}\n${BRF?'audio: 1\n':''}`],{type:'text/plain'}),st+'.txt',F.ideias)]);
+    if(rs.some(x=>x.status==='rejected')){BRF=null;box.innerHTML='<div class="st">Ficou guardado no celular. Envio de novo quando você abrir o app.</div>';return;}
     BRF=null;$('#lkRef').value='';$('#txBrf').value='';$('#stBrf').textContent='';$('#btBrf').textContent='🎙 Falar o briefing';
     box.innerHTML='<div class="st done">✓ Chegou no Estúdio. O roteiro aparece na aba Gravar com 💡.</div>';
   }catch(e){box.innerHTML=`<div class="st">Não enviou (${esc(e.message)}). Tenta de novo.</div>`;}
 }
 async function mandaTexto(){const t=$('#txIdeia').value.trim();if(!t)return;
-  await sobe(new Blob([t],{type:'text/plain'}),`ideia__${new Date().toISOString().replace(/[:.]/g,'-')}.txt`,F.ideias);
+  await guardaESobe(new Blob([t],{type:'text/plain'}),`ideia__${new Date().toISOString().replace(/[:.]/g,'-')}.txt`,F.ideias);
   $('#txIdeia').value='';$('#up-ideia').innerHTML='<div class="st done">✓ Enviado.</div>';}
 // vídeo de "ideia" vai pra pasta ideias
 const _env=envia;envia=(b,id,pid,tag)=>_env(b,id,pid||(id==='ideia'?F.ideias:F.gravacoes),tag);
