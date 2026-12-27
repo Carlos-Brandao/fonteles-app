@@ -45,6 +45,8 @@ input.in{width:100%;border-radius:12px;border:1px solid #333;background:#111;col
 .empty{color:var(--mu);text-align:center;padding:40px 10px}
 .rec{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.5}}
 .hide{display:none}
+.lt-m{margin-top:10px}.lt-m img{width:100%;border-radius:12px;display:block}.lt-m.v{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}.lt-m.v img{flex:0 0 92%;scroll-snap-align:center}
+.lt-l{white-space:pre-line;font-size:15px;margin-top:8px}
 .ck{display:block;margin-top:14px;font-weight:600}.ck input{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
 details{margin-top:12px;border-top:1px solid #262626;padding-top:10px}
 summary{font-weight:600;font-size:15px;list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
@@ -151,7 +153,7 @@ async function init(){
   if(!TOKEN){app.innerHTML=`<div class="card"><h3>Entrar</h3><p class="st">Entre com o Google da conta do Drive. Depois ele entra sozinho.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>`;return;}
   try{
     F.root=await pasta(ROOT,'root');
-    for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias','ensaios'])F[n]=await pasta(n,F.root);
+    for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias','ensaios','lotes','lotes-decisoes'])F[n]=await pasta(n,F.root);
     const fs=await lista(F.root);const s=fs.find(f=>f.name==='semana.json');
     SEMANA=s?JSON.parse(await texto(s.id)):null;
     $('#who').textContent=SEMANA?SEMANA.titulo||'':'';
@@ -159,9 +161,9 @@ async function init(){
   }catch(e){if(e.message!=='login')app.innerHTML=`<div class="empty">Erro: ${esc(e.message)}</div>`;}
 }
 async function contaAprov(){
-  const [p,a]=await Promise.all([lista(F['pra-aprovar']),lista(F.aprovacoes)]);
+  const [p,a,L]=await Promise.all([lista(F['pra-aprovar']),lista(F.aprovacoes),pegaLote().catch(()=>null)]);
   const feitos=new Set(a.map(x=>x.name.replace(/\.json$/,'')));
-  const n=p.filter(x=>x.mimeType.startsWith('video')&&!feitos.has(x.name)).length;
+  LOTE=L;const n=p.filter(x=>x.mimeType.startsWith('video')&&!feitos.has(x.name)).length+faltam().length;
   $('#nAprov').textContent=n?`(${n})`:'';return {p,feitos};
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));render();});
@@ -339,15 +341,15 @@ async function telaAprovar(){
   app.innerHTML='<div class="empty">Carregando…</div>';
   const {p,feitos}=await contaAprov();
   const vids=p.filter(x=>x.mimeType.startsWith('video')&&!feitos.has(x.name));
-  if(!vids.length){app.innerHTML='<div class="empty">Nada pra aprovar agora. Quando o Editor terminar um vídeo, ele aparece aqui.</div>';return;}
-  app.innerHTML=vids.map((v,i)=>`<div class="card" id="a-${i}"><h3>${esc(v.name.replace(/\.[^.]+$/,''))}</h3>
+  if(!vids.length&&!LOTE){app.innerHTML='<div class="empty">Nada pra aprovar agora. Quando o Editor terminar um vídeo, ele aparece aqui.</div>';return;}
+  app.innerHTML=(vids.length?'<div class="sec">Seus vídeos</div>':'')+vids.map((v,i)=>`<div class="card" id="a-${i}"><h3>${esc(v.name.replace(/\.[^.]+$/,''))}</h3>
     <div id="av-${i}"><button onclick="carregaAprov(${i})">▶ Ver vídeo</button></div>
     <div class="lbl">Legenda</div><textarea id="lg-${i}" placeholder="Carregando legenda…"></textarea>
     <label class="ck"><input type="checkbox" id="xk-${i}" checked onchange="$('#xt-${i}').classList.toggle('hide',!this.checked);contaX(${i})"> Postar também no X</label>
     <textarea id="xt-${i}" placeholder="Texto do X" oninput="contaX(${i})"></textarea><div class="st" id="xc-${i}"></div>
     <div class="row"><button class="ok" id="ok-${i}" onclick="decide(${i},'aprovado')">✓ Aprovar e postar</button><button onclick="decide(${i},'ajuste')">Pedir ajuste</button></div>
-    <textarea id="nt-${i}" class="hide" placeholder="O que ajustar?"></textarea><div id="as-${i}"></div></div>`).join('');
-  window._vids=vids;
+    <textarea id="nt-${i}" class="hide" placeholder="O que ajustar?"></textarea><div id="as-${i}"></div></div>`).join('')+(LOTE?'<div id="lote"></div>':'');
+  window._vids=vids;if(LOTE)telaLote();
   vids.forEach(async(v,i)=>{const t=p.find(x=>x.name===v.name.replace(/\.[^.]+$/,'')+'.txt');$('#lg-'+i).value=t?await texto(t.id):'';$('#lg-'+i).placeholder='Legenda (pode editar)';$('#xt-'+i).value=textoX($('#lg-'+i).value);contaX(i);});
 }
 // X: o mesmo vídeo, com os primeiros parágrafos da legenda que cabem em 280
@@ -364,6 +366,54 @@ async function decide(i,d){
   $('#a-'+i).innerHTML=`<div class="st done">${d==='aprovado'?'✓ Aprovado. O Estúdio posta e te avisa no chat.':'✓ Ajuste pedido. Volta pra cá quando ficar pronto.'}</div>`;
   contaAprov();
 }
+
+// ---------- LOTE DA SEMANA (posts das empresas; não passa pelo perfil pessoal)
+let LOTE=null;const LURL={};
+async function pegaLote(){
+  const fs=await lista(F.lotes),at=fs.find(f=>f.name==='atual.json');if(!at)return null;
+  const L=JSON.parse(await texto(at.id));L.fs=fs;L.dec={};
+  let pg='';do{const r=await (await g(`/files?q=${q(`'${F['lotes-decisoes']}' in parents and trashed=false and name contains '${L.lote}'`)}&fields=nextPageToken,files(name)&pageSize=200${pg?'&pageToken='+pg:''}`)).json();
+    for(const f of r.files){const [lt,id,vs,d,ts]=f.name.replace(/\.json$/,'').split('__');if(lt===L.lote&&(!L.dec[id]||ts>L.dec[id].ts))L.dec[id]={vs,d,ts};}
+    pg=r.nextPageToken;}while(pg);
+  return L;
+}
+const respLote=p=>{const d=LOTE.dec[p.id];return d&&d.vs===p.versao?d.d:'';};
+const faltam=()=>LOTE?LOTE.pecas.filter(p=>!respLote(p)):[];
+function telaLote(){
+  $('#lote').innerHTML=`<div class="sec">Posts das empresas · ${esc(LOTE.titulo)}</div><div class="card" id="lt-topo"></div>`+LOTE.pecas.map((p,i)=>`<div class="card" id="lt-${i}">
+    <span class="tag g">${esc(p.marca)}</span><span class="st">${esc(p.quando)} · ${esc(p.perfil)}</span>
+    <div class="lt-m${p.arquivos.length>1?' v':''}" id="ltm-${i}"><div class="st">Carregando…</div></div>
+    ${p.arquivos.length>1?`<div class="st">${p.arquivos.length} telas, arrasta pro lado</div>`:''}
+    ${p.aviso?`<div class="brf">${esc(p.aviso)}</div>`:''}
+    <details><summary>Legenda</summary><div class="lt-l">${esc(p.legenda)}</div></details>
+    <div id="ltr-${i}"></div></div>`).join('');
+  LOTE.pecas.forEach((p,i)=>{respostaLote(i);midiaLote(i);});topoLote();
+}
+function topoLote(){const n=faltam().length,t=LOTE.pecas.length;
+  $('#lt-topo').innerHTML=n?`<h3>${n===t?t+' posts':'Faltam '+n+' de '+t}</h3><div class="st">Olha um por um ou aprova o resto de uma vez no fim.</div>`:'<h3 class="done">✓ Tudo respondido</h3><div class="st">O time posta nos dias marcados.</div>';
+  let b=$('#lt-fim');if(!b){$('#lote').insertAdjacentHTML('beforeend','<div id="lt-fim"></div>');b=$('#lt-fim');}
+  b.innerHTML=n?`<div class="row"><button class="ok" onclick="aprovaResto(this)">✓ Aprovar ${n===1?'o que falta':'os '+n+' que faltam'}</button></div>`:'';}
+async function midiaLote(i){const p=LOTE.pecas[i],b=$('#ltm-'+i);
+  if(p.tipo==='video'){b.innerHTML=`<button onclick="videoLote(${i})">▶ Ver vídeo</button>`;return;}
+  try{const us=await Promise.all(p.arquivos.map(async n=>LURL[n]||(LURL[n]=await blobUrl(LOTE.fs.find(f=>f.name===n).id))));
+    b.innerHTML=us.map(u=>`<img src="${u}" alt="">`).join('');}
+  catch(e){b.innerHTML=`<div class="st">A imagem não carregou.</div><button onclick="midiaLote(${i})">Tentar de novo</button>`;}}
+async function videoLote(i){const n=LOTE.pecas[i].arquivos[0],b=$('#ltm-'+i);
+  try{const u=LURL[n]||(LURL[n]=await blobUrl(LOTE.fs.find(f=>f.name===n).id,b));b.innerHTML=`<video src="${u}" controls playsinline></video>`;}
+  catch(e){b.innerHTML=`<div class="st">O vídeo não carregou.</div><button onclick="videoLote(${i})">Tentar de novo</button>`;}}
+function respostaLote(i,abre){const d=abre?'':respLote(LOTE.pecas[i]);
+  $('#ltr-'+i).innerHTML=d?`<div class="row" style="align-items:center"><b class="${d==='aprovado'?'done':''}" style="flex:1">${{aprovado:'✓ Aprovado',ajuste:'✎ Ajuste pedido',tirar:'✕ Fora da semana'}[d]||''}</b><button style="flex:0 0 auto;min-width:0;padding:10px 14px" onclick="respostaLote(${i},1)">Mudar</button></div>`
+  :`<div class="row"><button class="ok" style="min-width:100%" onclick="respondeLote(${i},'aprovado')">✓ Aprovar</button><button onclick="ajusteLote(${i})">Ajustar</button><button onclick="respondeLote(${i},'tirar')">Tirar</button></div><div id="lta-${i}"></div>`;}
+function ajusteLote(i){$('#lta-'+i).innerHTML=`<textarea id="ltn-${i}" placeholder="O que mudar?"></textarea><div class="row"><button class="p" onclick="respondeLote(${i},'ajuste')">Mandar ajuste</button></div>`;$('#ltn-'+i).focus();}
+async function respondeLote(i,d){
+  const p=LOTE.pecas[i],nota=d==='ajuste'?$('#ltn-'+i).value.trim():'';if(d==='ajuste'&&!nota){alert('Escreve o que mudar.');return false;}
+  const quando=new Date().toISOString(),ts=quando.replace(/[:.]/g,'-');$('#ltr-'+i).innerHTML='<div class="st">Enviando…</div>';
+  try{await salvaJson({lote:LOTE.lote,id:p.id,versao:p.versao,decisao:d,nota,quando},[LOTE.lote,p.id,p.versao,d,ts].join('__')+'.json',F['lotes-decisoes']);}
+  catch(e){respostaLote(i,1);$('#lta-'+i).innerHTML='<div class="st">Não enviou. Tenta de novo.</div>';return false;}
+  LOTE.dec[p.id]={vs:p.versao,d,ts};respostaLote(i);topoLote();
+  const n=faltam().length+(window._vids||[]).filter((v,k)=>$('#ok-'+k)).length;$('#nAprov').textContent=n?`(${n})`:'';return true;}
+async function aprovaResto(b){const f=faltam();if(!confirm(`Aprovar ${f.length} post${f.length>1?'s':''}? O time posta no Instagram das empresas nos dias marcados.`))return;
+  b.disabled=true;for(const p of f)if(!await respondeLote(LOTE.pecas.indexOf(p),'aprovado'))break;topoLote();}
 
 // ---------- IDEIA SOLTA
 function telaIdeia(){
