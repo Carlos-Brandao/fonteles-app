@@ -54,7 +54,7 @@ async function resumo(senha,sal){const k=await crypto.subtle.importKey('raw',new
 async function chama(corpo){
   const r=await fetch(CONFIG.ponte,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});
   let j;try{j=JSON.parse(await r.text());}catch(e){throw new Error('o Google não respondeu direito');}
-  if(j.erro==='aparelho'){localStorage.removeItem('ap');if(!OCUPADO()&&!window.NACAM&&!SOLTOS)location.reload();throw new Error('login');}
+  if(j.erro==='aparelho'){localStorage.removeItem('ap');semGaveta();if(!OCUPADO()&&!window.NACAM&&!SOLTOS)location.reload();throw new Error('login');}
   return j;
 }
 const LEITURA=['abre','lista','texto','pedaco','estado','aparelhos'];
@@ -133,7 +133,7 @@ async function verAparelhos(){
   try{const l=await ponte('aparelhos');c.innerHTML=`<div class="card" style="padding:16px"><b>Aparelhos com a sua senha</b>${l.map(a=>`<div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${esc(a.nome)}<br><span class="st">${a.eu?'este aparelho':'usado em '+dt(a.visto)}</span></span><button style="flex:0 0 auto;padding:0 16px" onclick="tiraAparelho('${a.id}',${a.eu})">Desligar</button></div>`).join('')}<div class="row"><button onclick="trocaSenha()">Trocar senha</button><button onclick="caixaSenha().remove()">Fechar</button></div></div>`;}
   catch(e){if(e.message!=='login')c.innerHTML='<div class="card" style="padding:16px"><span class="st">Não abriu agora.</span></div>';}
 }
-async function tiraAparelho(id,eu){if(!confirm(eu?'Desligar este aparelho? Vai pedir a senha de novo.':'Desligar este aparelho? Ele vai pedir a senha de novo.'))return;try{await ponte('cancela',{id});}catch(e){alert('Não deu agora. Tenta de novo.');return;}if(eu){localStorage.removeItem('ap');location.reload();}else verAparelhos();}
+async function tiraAparelho(id,eu){if(!confirm(eu?'Desligar este aparelho? Vai pedir a senha de novo.':'Desligar este aparelho? Ele vai pedir a senha de novo.'))return;try{await ponte('cancela',{id});}catch(e){alert('Não deu agora. Tenta de novo.');return;}if(eu){localStorage.removeItem('ap');await semGaveta();location.reload();}else verAparelhos();}
 function trocaSenha(){if(confirm('Pra trocar, entra com o Google só desta vez.')){localStorage.removeItem('ap');login();}}
 
 // ---------- Drive
@@ -253,7 +253,7 @@ async function mandaIdeia(){
 }
 
 // ---------- o que espera o OK dele: vídeos do @fonteles.co e lote das empresas
-let LOTE=null,PRA=[],DEC=new Set(),APV=[];
+let LOTE=null,PRA=[],DEC=new Set(),APV=[],LEVES=[];
 async function pegaLote(){
   const fs=await lista(F.lotes),at=fs.find(f=>f.name==='atual.json');if(!at)return null;
   const L=JSON.parse(await texto(at.id));L.fs=fs;L.dec={};
@@ -266,7 +266,25 @@ const faltam=()=>LOTE?LOTE.pecas.filter(p=>!respLote(p)):[];
 const ehVideo=f=>f.mimeType.startsWith('video')||/\.(mp4|mov|m4v|webm)$/i.test(f.name);
 const semOk=()=>PRA.filter(f=>ehVideo(f)&&!DEC.has(f.name));
 async function pegaEspera(){
-  [PRA,APV,LOTE]=await Promise.all([lista(F['pra-aprovar']),lista(F.aprovacoes),pegaLote()]);
+  [PRA,APV,LOTE,LEVES]=await Promise.all([lista(F['pra-aprovar']),lista(F.aprovacoes),pegaLote(),lista(F.ensaios,` and name contains 'leve__'`).catch(()=>[])]);
   DEC=new Set(APV.map(f=>f.name.replace(/( \(\d+\))?\.json$/,'').replace(/__\d{4}-\d\d-\d\dT[\w-]+$/,'')));
 }
 const nEspera=()=>semOk().length+faltam().length;
+// cópia leve só pra ver (radar/leves.py). O tamanho do original vai no nome: se o vídeo mudou, a cópia velha não serve
+const leveDe=f=>LEVES.find(x=>x.name===`leve__${f.size}__${f.name}.mp4`);
+const VINDO={};
+// gaveta: banco próprio, separado da fila das gravações
+const abreGaveta=()=>new Promise((ok,er)=>{const r=indexedDB.open('fonteles-leves',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error);});
+async function gaveta(modo,f){try{const d=await abreGaveta();try{return await new Promise((ok,er)=>{const t=d.transaction('v',modo),r=f(t.objectStore('v'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>er(t.error);});}finally{d.close();}}catch(e){return null;}}
+const semGaveta=()=>gaveta('readwrite',o=>o.clear());
+// baixa uma vez por aparelho: a cópia leve fica guardada nele até o vídeo sair do app
+function pegaVideo(f,box,cheio){
+  const l=!cheio&&leveDe(f),a=l||f,k=a.id+a.size;
+  return VINDO[k]||(VINDO[k]=(async()=>{
+    const t=l&&await gaveta('readonly',o=>o.get(l.name));if(t&&t.size===+l.size)return URL.createObjectURL(t);
+    const u=await blobUrl(a.id,box);
+    if(l){const b=await fetch(u).then(r=>r.blob()).catch(()=>null);if(b)await gaveta('readwrite',o=>o.put(b,l.name));}
+    return u;
+  })().catch(e=>{delete VINDO[k];throw e;}));
+}
+async function limpaGaveta(){const v=new Set(LEVES.map(l=>l.name)),ks=v.size&&await gaveta('readonly',o=>o.getAllKeys())||[];for(const k of ks)if(!v.has(k))await gaveta('readwrite',o=>o.delete(k));}

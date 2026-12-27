@@ -96,7 +96,7 @@ async function carrega(){
   try{localStorage.semana=JSON.stringify({F,SEMANA,GRAV});}catch(e){}
   if(sessionStorage.abre){ATUAL=sessionStorage.abre;delete sessionStorage.abre;}
   tela();
-  pegaEspera().then(()=>{const n=nEspera();$('#espera').innerHTML=n?`<a class="ok" href="painel/#aprovar"><span>${n} esperando seu OK</span><span>Ver</span></a>`:'';}).catch(()=>{});
+  pegaEspera().then(()=>{const n=nEspera();$('#espera').innerHTML=n?`<a class="ok" href="painel/#aprovar"><span>${n} pra você aprovar</span><span>Ver</span></a>`:'';}).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SEMANA&&!OCUPADO()&&!window.NACAM&&!VOO.size&&!$('#dlg').open&&Date.now()-LIDO>6e5)abreDrive().then(carrega).catch(()=>{});});
 aoEnviar=()=>{if(!OCUPADO()&&SEMANA)carrega().catch(()=>{});};

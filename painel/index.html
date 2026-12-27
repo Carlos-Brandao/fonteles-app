@@ -74,7 +74,7 @@ button:disabled{opacity:.45}.mini{border:0;background:none;text-decoration:under
 .bar{height:6px;background:var(--li);border-radius:3px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ac);width:0}
 .idl{border-top:1px solid var(--li);padding:14px 0;overflow-wrap:anywhere}.idl b{display:block}.passos{display:flex;gap:4px;margin:9px 0 5px;max-width:420px}.passos i{flex:1;height:5px;border-radius:3px;background:var(--li)}.passos i.ja{background:var(--ac)}
 .apr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:16px;align-items:start}.apr .card{margin:0;min-width:0;overflow-wrap:anywhere}
-.md{margin:10px 0;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}.md img{width:100%;border-radius:8px;flex:0 0 100%;scroll-snap-align:center}.md.v img{flex-basis:88%}.md>button{flex:1;padding:26px}
+.md{margin:10px 0;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}.md img{width:100%;border-radius:8px;flex:0 0 100%;scroll-snap-align:center}.md.v img{flex-basis:88%}.md>button{flex:1;padding:26px}.md>.st,.md .vd{flex:1;min-width:0}
 video{width:100%;max-height:64vh;border-radius:10px;background:#000;display:block}
 .lgd{white-space:pre-line;font-size:14px;margin-top:8px}details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 .lbl{font-size:13px;color:var(--mu);margin-top:14px}.nota{background:#F3E6CC;border-radius:8px;padding:8px 10px;font-size:14px;margin-top:8px}
@@ -115,7 +115,7 @@ dialog{border:0;border-radius:16px;padding:22px;width:min(560px,calc(100vw - 24p
 <dialog id="dlg"></dialog>
 <script src="../config.js"></script><script src="../base.js"></script>
 <script>
-const app=$('#app'),ET=[['ideia','Ideia'],['roteiro','Roteiro'],['gravar','Falta gravar'],['editando','Editando'],['aprovar','Esperando OK'],['agendado','Agendado'],['postado','Postado']],NOME=Object.fromEntries(ET);
+const app=$('#app'),ET=[['ideia','Ideia'],['roteiro','Roteiro'],['gravar','Falta gravar'],['editando','Editando'],['aprovar','Falta você aprovar'],['agendado','Agendado'],['postado','Postado']],NOME=Object.fromEntries(ET);
 const SEMD=['dom','seg','ter','qua','qui','sex','sáb'],MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 let P=null,ABA='esteira',CONTA=localStorage.conta||'todas',MODO=localStorage.modoCal||'mes',REF=new Date(),SEL=null,PASS=false,TUDO=false,FALTA='',PER=30;
 // datas sempre no relógio de Fortaleza
@@ -173,6 +173,7 @@ const ik=k=>`<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">${IK[k]||IK.
 function pede(p){
   if(p.etapa==='postado'||p.etapa==='tirado')return null;
   if(p.etapa==='agendado')return {g:'pronto',i:'ok',c:'ok',t:'Aprovado'};
+  if(p.etapa==='aprovar'&&p.no_chat)return {g:'time',i:'time',c:'time',t:'Ainda não te mandei'};
   if(p.etapa==='aprovar')return {g:'ok',i:'ok',c:'eu',t:'Só seu OK'};
   if(p.etapa==='gravar'){const q=((p.detalhe||{}).tomadas||[]).filter(t=>!t.opcional&&!t.feita).map(t=>t.tipo),v=q.includes('video'),a=q.includes('audio');
     return !v&&a&&!q.includes('camera')?{g:'voz',i:'voz',c:'eu',t:'Só sua voz'}:!v&&q.includes('camera')?{g:'video',i:'video',c:'eu',t:a?'Filma sem rosto, e voz':'Você filma, sem rosto'}:{g:'video',i:'video',c:'eu',t:v&&a?'Seu vídeo e voz':'Seu vídeo'};}
@@ -196,7 +197,7 @@ function esteira(t){
   const L=FALTA?T.filter(p=>(pede(p)||{}).g===FALTA):T,cols=ET.map(([k,n])=>{let c=L.filter(p=>p.etapa===k),fora=0;
     if(k==='postado'){c.sort((a,b)=>a.data_hora<b.data_hora?1:-1);const r=c.filter(p=>new Date(p.data_hora)>lim);fora=c.length-r.length;if(!TUDO)c=r;}
     const meu=c.filter(p=>(pede(p)||{}).c==='eu').length;
-    return {v:!c.length&&!fora,h:`<section class="col ${c.length||fora?'':'vz'}" id="c-${k}"><h2>${n}<span>${c.length}</span></h2>${meu&&meu<c.length?`<span class="nv">${meu} com você</span>`:''}<div class="pcs">${c.map(cartao).join('')||'<span class="st">Nada aqui</span>'}</div>${fora&&k==='postado'?`<button class="mais" onclick="TUDO=!TUDO;render()">${TUDO?'Só os últimos 30 dias':`Ver mais ${fora} antigo${fora>1?'s':''}`}</button>`:''}</section>`};});
+    return {v:!c.length&&!fora,h:`<section class="col ${c.length||fora?'':'vz'}" id="c-${k}"><h2>${n}<span>${c.length}</span></h2>${k==='aprovar'&&c.length?'<span class="st">Pronto. Só sai depois do seu toque em Aprovar.</span>':''}${meu&&meu<c.length?`<span class="nv">${meu} com você</span>`:''}<div class="pcs">${c.map(cartao).join('')||'<span class="st">Nada aqui</span>'}</div>${fora&&k==='postado'?`<button class="mais" onclick="TUDO=!TUDO;render()">${TUDO?'Só os últimos 30 dias':`Ver mais ${fora} antigo${fora>1?'s':''}`}</button>`:''}</section>`};});
   t.innerHTML=`<div class="fil"><span>O que falta de você</span><button class="${FALTA?'':'on'}" aria-pressed="${!FALTA}" onclick="FALTA='';render()">Tudo</button>${FILTRO.filter(f=>qt(f[0])).map(([g,n,i])=>`<button class="${FALTA===g?'on':g==='time'?'':'eu'}" aria-pressed="${FALTA===g}" onclick="FALTA=FALTA==='${g}'?'':'${g}';render()">${ik(i)}${n} <b>${qt(g)}</b></button>`).join('')}</div>
    <div class="est${FALTA?' so':''}" style="${innerWidth>1080?`grid-template-columns:${cols.map(c=>c.v?'minmax(112px,.5fr)':'minmax(0,1fr)').join(' ')}`:''}">${(FALTA?cols.filter(c=>!c.v):cols).map(c=>c.h).join('')}</div>`;
   if(FALTA)$('.est').style.gridTemplateColumns=innerWidth>1080?'1fr':'';
@@ -240,7 +241,7 @@ function calendario(t){
   const tit=este?`${dm(dias[0])} a ${dm(dias[41])}`:MODO==='mes'?`${MES[REF.getMonth()][0].toUpperCase()+MES[REF.getMonth()].slice(1)} de ${REF.getFullYear()}`:`${dm(dias[0])} a ${dm(dias[6])}`;
   const cel=d=>{const k=iso(d),L=doDia(k);return `<div class="d ${MODO==='mes'&&!este&&d.getMonth()!==REF.getMonth()?'fora':''} ${k===h?'hoje':''} ${k===SEL?'sel':''}" ${MODO==='mes'?`onclick="SEL='${k}';render();$('#doDia').scrollIntoView({block:'nearest'})"`:''}><span>${MODO==='mes'?(d.getDate()===1||(este&&+d===+dias[0])?d.getDate()+' '+MES[d.getMonth()].slice(0,3):d.getDate()):SEMD[d.getDay()]+' '+dm(d)}</span>${L.map(ev).join('')}<div class="pts">${MODO==='mes'?L.map(p=>`<i class="${grupo(p.conta)} ${est3(p)}"></i>`).join(''):''}</div>${!L.length&&k>=h?'<div class="vz">vazio</div>':''}</div>`;};
   t.innerHTML=`<div class="barra"><h2>${tit}</h2><button class="bt ${MODO==='mes'?'on':''}" onclick="MODO=localStorage.modoCal='mes';render()">Mês</button><button class="bt ${MODO==='semana'?'on':''}" onclick="MODO=localStorage.modoCal='semana';render()">Semana</button><button class="bt" aria-label="Anterior" onclick="anda(-1)">‹</button><button class="bt" onclick="REF=new Date();PASS=false;SEL=hoje();render()">Hoje</button><button class="bt" aria-label="Próximo" onclick="anda(1)">›</button></div>
-   <div class="leg"><span><span class="ev n agendado">●</span>Agendado, com seu OK</span><span><span class="ev n espera">?</span>Esperando OK</span><span><span class="ev n previsto">&nbsp;&nbsp;</span>Previsto</span><span><span class="ev n postado">✓</span>Postado</span></div>
+   <div class="leg"><span><span class="ev n agendado">●</span>Agendado, com seu OK</span><span><span class="ev n espera">?</span>Falta você aprovar</span><span><span class="ev n previsto">&nbsp;&nbsp;</span>Previsto</span><span><span class="ev n postado">✓</span>Postado</span></div>
    ${MODO==='mes'?`<div class="mes">${SEMD.map(s=>`<div class="sm">${s}</div>`).join('')}${dias.map(cel).join('')}</div>`:`<div class="sem">${dias.map(cel).join('')}</div>`}
    ${este?'<button class="mais" onclick="PASS=true;render()">Ver o mês desde o dia 1</button>':''}<div id="doDia"></div><p class="st">Agendado quer dizer que você aprovou e tem dia. Quem posta é o time, no dia: nada fica programado dentro do Instagram.</p>`;
   if(MODO==='mes'){SEL=SEL||h;const L=doDia(SEL),d=new Date(SEL+'T12:00');$('#doDia').innerHTML=`<h3>${SEMD[d.getDay()]}, ${dm(d)}</h3><div class="lin">${L.map(cartao).join('<div style="height:8px"></div>')||`<p class="st">${SEL>=h?'Dia vazio.':'Nada saiu neste dia.'}</p>`}</div>`;}
@@ -258,18 +259,19 @@ function listaIdeias(){const c=$('#idL');if(!c)return;c.innerHTML=P.ideias.filte
 aoMandar=i=>{P.ideias.unshift(i);listaIdeias();};
 
 // ---------- aprovar
-const LURL={};let VS=[],FE=[];
+const LURL={};let VS=[],FE=[],VOLTA=0;
 const planoDe=v=>{const p=P.pecas.find(x=>x.video===v.name)||P.pecas.find(x=>x.conta===FON&&new RegExp('^'+x.id+'[-_.]').test(v.name));return p&&p.data_hora&&new Date(p.data_hora)>Date.now()?p.data_hora:'';};
 function aprovar(t){
   const meu=CONTA==='todas'||CONTA==='fonteles',lp=LOTE?LOTE.pecas.filter(p=>daConta(p.perfil)):[],ch=pecas().filter(p=>p.no_chat&&p.etapa==='aprovar');
   VS=meu?semOk():[];const rs=lp.filter(p=>!respLote(p)),fe=lp.filter(p=>respLote(p));
-  t.innerHTML=(!VS.length&&!rs.length?'<p style="font-size:17px">Nada esperando seu OK agora.</p>':'')
+  t.innerHTML=(!VS.length&&!rs.length?'<p style="font-size:17px">Nada pra você aprovar agora.</p>':'')
    +(VS.length?`<h2 class="sec">Seus vídeos</h2><div class="apr">${VS.map(cartVideo).join('')}</div>`:'')
    +(rs.length?`<h2 class="sec">Empresas, ${esc(LOTE.titulo)}</h2><div class="apr">${rs.map(cartLote).join('')}</div>${rs.length>1?`<div class="row" style="max-width:420px"><button class="ok" onclick="aprovaResto(this)">✓ Aprovar os ${rs.length} que faltam</button></div>`:''}`:'')
    +(ch.length?`<p class="st">${ch.length===1?'1 carrossel vem':ch.length+' carrosséis vêm'} no chat pra você aprovar: ${ch.map(p=>'“'+esc(p.titulo)+'”').join(' e ')}.</p>`:'')
    +(fe.length?`<details id="feitos" ontoggle="if(this.open&&!this.dataset.ok){this.dataset.ok=1;FE.forEach(midiaLote);}"><summary class="sec" style="font-family:var(--se)">Já respondidos (${fe.length})</summary><div class="apr">${fe.map(cartLote).join('')}</div></details>`:'');
   FE=fe.map(p=>LOTE.pecas.indexOf(p));lp.forEach(p=>{const i=LOTE.pecas.indexOf(p);respostaLote(i);if(!respLote(p))midiaLote(i);});
   VS.forEach(async(v,i)=>{const x=PRA.find(f=>f.name===v.name.replace(/\.[^.]+$/,'')+'.txt'),l=x?await texto(x.id).catch(()=>''):'';if(!$('#lg-'+i))return;$('#lg-'+i).value=l;$('#xt-'+i).value=textoX(l);contaX(i);});
+  adianta();
 }
 // a data é a do plano, se ele não mudar. Sem data = sai assim que aprovar
 function cartVideo(v,i){const d=planoDe(v),s=d?new Date(new Date(d)-108e5).toISOString().slice(0,16):'';
@@ -282,7 +284,13 @@ const postarEm=i=>{const v=$('#qd-'+i).value;return v==='x'?($('#dt-'+i).value?$
 // X: o mesmo vídeo, com os primeiros parágrafos da legenda que cabem em 280
 function textoX(l){let o='';for(const p of l.trim().split(/\n\s*\n/)){const n=o?o+'\n\n'+p:p;if([...n].length>280)break;o=n;}return o||[...l.trim()].slice(0,279).join('');}
 function contaX(i){const on=$('#xk-'+i).checked,n=[...$('#xt-'+i).value].length,q=postarEm(i);$('#xc-'+i).textContent=on?n+' de 280'+(n>280?': passou, corta um pouco':''):'';$('#ok-'+i).textContent=`✓ Aprovar: ${on?'Insta e X':'só Insta'}, ${q?quando(q):q===null?'escolhe o dia':'agora'}`;$('#ok-'+i).disabled=(on&&n>280)||q===null;}
-async function carrega(i){const b=$('#av-'+i);try{const u=await blobUrl(VS[i].id,b);b.innerHTML=`<video src="${u}" controls playsinline></video>`;}catch(e){b.innerHTML=`<button class="bt" onclick="carrega(${i})">Não baixou. Tentar de novo</button>`;}}
+// toca a cópia leve; o original fica a um toque
+async function poeVideo(b,f,fn,cheio){
+  if(!b)return;try{const l=leveDe(f),u=await pegaVideo(f,b,cheio);b.innerHTML=`<div class="vd"><video src="${u}#t=0.1" controls playsinline preload="metadata"></video>${l&&!cheio?`<button class="mais" onclick="${fn.replace(')',',1)')}">Ver em qualidade máxima (${Math.round(f.size/1e6)} MB)</button>`:''}</div>`;}
+  catch(e){b.innerHTML=`<button class="bt" onclick="${fn}">O vídeo não carregou. Tentar de novo</button>`;}}
+const carrega=(i,cheio)=>poeVideo($('#av-'+i),VS[i],`carrega(${i})`,cheio);
+// abriu a aba: os que faltam aprovar já vêm vindo, um de cada vez. Sem cópia leve, espera o toque
+async function adianta(){const eu=++VOLTA;limpaGaveta();for(const [f,vai] of [...VS.map((v,i)=>[v,()=>carrega(i)]),...(LOTE?LOTE.pecas:[]).flatMap((p,i)=>p.tipo==='video'&&daConta(p.perfil)&&!respLote(p)?[[arqLote(i),()=>videoLote(i)]]:[])]){if(eu!==VOLTA||ABA!=='aprovar')return;if(f&&(leveDe(f)||f.size<6e6))await vai();}}
 async function decide(i,d){
   const nt=$('#nt-'+i),v=VS[i],noX=$('#xk-'+i).checked,tx=$('#xt-'+i).value.trim(),em=postarEm(i),st=$('#as-'+i);
   if(d==='ajuste'&&!nt.value.trim()){nt.classList.remove('hide');nt.focus();return;}
@@ -294,10 +302,11 @@ async function decide(i,d){
   sobreVideo(r);topo();$('#a-'+i).innerHTML=`<div class="done">${d==='aprovado'?`✓ Aprovado. O time posta ${em?quando(em):'agora'} e te avisa no chat.`:'✓ Ajuste pedido. Volta pra cá quando ficar pronto.'}</div>`;
 }
 // lote das empresas
-const cartLote=p=>{const i=LOTE.pecas.indexOf(p);return `<div class="card" id="lt-${i}"><span class="ct ${grupo(p.perfil)}">${esc(p.perfil)}</span><b>${esc(p.quando)}</b><div class="md${p.arquivos.length>1?' v':''}" id="ltm-${i}"><span class="st">Carregando…</span></div>${p.arquivos.length>1?`<div class="st">${p.arquivos.length} telas, arrasta pro lado</div>`:''}${p.aviso?`<div class="nota">${esc(p.aviso)}</div>`:''}<details><summary>Legenda</summary><div class="lgd">${esc(p.legenda)}</div></details><div id="ltr-${i}"></div></div>`;};
+const cartLote=p=>{const i=LOTE.pecas.indexOf(p);return `<div class="card" id="lt-${i}"><span class="ct ${grupo(p.perfil)}">${esc(p.perfil)}</span><h3>${esc((P.pecas.find(x=>x.id===p.id)||{}).titulo||'')}</h3><b>${esc(p.quando)}</b><div class="md${p.arquivos.length>1?' v':''}" id="ltm-${i}"><span class="st">Carregando…</span></div>${p.arquivos.length>1?`<div class="st">${p.arquivos.length} telas, arrasta pro lado</div>`:''}${p.aviso?`<div class="nota">${esc(p.aviso)}</div>`:''}<details><summary>Legenda</summary><div class="lgd">${esc(p.legenda)}</div></details><div id="ltr-${i}"></div></div>`;};
 async function midiaLote(i){const p=LOTE.pecas[i],b=$('#ltm-'+i);if(p.tipo==='video'){b.innerHTML=`<button class="bt" onclick="videoLote(${i})">▶ Ver vídeo</button>`;return;}
   try{const us=await Promise.all(p.arquivos.map(async n=>LURL[n]||(LURL[n]=await blobUrl(LOTE.fs.find(f=>f.name===n).id))));b.innerHTML=us.map((u,k)=>`<img src="${u}" alt="Tela ${k+1}">`).join('');}catch(e){b.innerHTML=`<button class="bt" onclick="midiaLote(${i})">A imagem não carregou. Tentar de novo</button>`;}}
-async function videoLote(i){const n=LOTE.pecas[i].arquivos[0],b=$('#ltm-'+i);try{const u=LURL[n]||(LURL[n]=await blobUrl(LOTE.fs.find(f=>f.name===n).id,b));b.innerHTML=`<video src="${u}" controls playsinline></video>`;}catch(e){b.innerHTML=`<button class="bt" onclick="videoLote(${i})">O vídeo não carregou. Tentar de novo</button>`;}}
+const arqLote=i=>LOTE.fs.find(f=>f.name===LOTE.pecas[i].arquivos[0]);
+const videoLote=(i,cheio)=>poeVideo($('#ltm-'+i),arqLote(i)||{},`videoLote(${i})`,cheio);
 function respostaLote(i,abreu){const p=LOTE.pecas[i],d=abreu?'':respLote(p),saiu=(P.pecas.find(x=>x.id===p.id)||{}).etapa==='postado';
   $('#ltr-'+i).innerHTML=d?`<div class="row" style="align-items:center"><b class="${d==='aprovado'?'done':''}" style="flex:1 1 auto">${saiu?'✓ Postado':{aprovado:'✓ Aprovado',ajuste:'✎ Ajuste pedido',tirar:'✕ Ideia descartada'}[d]||''}</b>${saiu?'':`<button style="flex:0 0 auto" onclick="respostaLote(${i},1)">Mudar</button>`}</div>`
   :`<div class="row"><button class="ok" style="flex-basis:100%" onclick="respondeLote(${i},'aprovado')">✓ Aprovar</button><button onclick="ajusteLote(${i})">Ajustar</button><button onclick="respondeLote(${i},'tirar')">Descartar ideia</button></div><div id="lta-${i}"></div>`;}
