@@ -71,16 +71,21 @@ const app=$('#app');
 let SEMANA=null,GRAV=[],SESSAO=new Set(),ALVO=null,ATUAL=null,PR=null,LIDO=0;
 OCUPADO=()=>!!(PR||REC);
 {const h=location.hash.match(/^#([a-z]\d+)$/);if(h){sessionStorage.abre=h[1];history.replaceState(null,'',location.pathname+location.search);}} // o painel manda pra cá com #v06
-onhashchange=()=>{const h=location.hash.match(/^#([a-z]\d+)$/);if(h&&SEMANA&&!OCUPADO()){ATUAL=h[1];tela();}};
+// atalho do iPhone (Compartilhar no Insta/TikTok) abre #ideia=<link>. Guarda antes do login, que troca de página
+function pegaIdeia(){const m=location.hash.match(/^#ideia=(.*)$/);if(!m)return;let t='';try{t=decodeURIComponent(m[1]);}catch(e){}
+  const l=(t.match(/https:\/\/[^\s"'<>]+/)||[''])[0];if(l)sessionStorage.ideia=l;history.replaceState(null,'',location.pathname+location.search);}
+pegaIdeia();
+const ideiaDoAtalho=()=>{if(sessionStorage.ideia&&!OCUPADO()&&!$('#dlg').open)abreIdeia(sessionStorage.ideia);};
+onhashchange=()=>{pegaIdeia();if(F.ideias)ideiaDoAtalho();const h=location.hash.match(/^#([a-z]\d+)$/);if(h&&SEMANA&&!OCUPADO()){ATUAL=h[1];tela();}};
 
 async function init(){
   if(!entra(app))return;
-  try{await abreDrive();await carrega();}
+  try{await abreDrive();ideiaDoAtalho();await carrega();}
   catch(e){
     if(e.message==='login')return;
     let c=null;try{c=JSON.parse(localStorage.semana||'null');}catch(x){}
     if(!c){app.innerHTML=`<div class="empty">Não abriu agora. Confere a internet.<div class="row"><button onclick="location.reload()">Tentar de novo</button></div></div>`;return;}
-    ({F,SEMANA,GRAV}=c);await junta();tela();$('#espera').innerHTML='<div class="ok st">Sem internet. Pode gravar: fica guardado neste celular e vai depois.</div>';return;
+    ({F,SEMANA,GRAV}=c);await junta();tela();ideiaDoAtalho();$('#espera').innerHTML='<div class="ok st">Sem internet. Pode gravar: fica guardado neste celular e vai depois.</div>';return;
   }
   reenvia();
 }
@@ -139,8 +144,8 @@ async function verVideo(cx,pid,nome){
 }
 
 // ---------- ideia
-function abreIdeia(){const d=$('#dlg');if(OCUPADO())return;d.innerHTML=`<div class="tt"><h2>Ideia</h2><button class="mini" onclick="fechaIdeia()">Fechar</button></div>${caixaIdeia()}`;IDEIA={};d.showModal();}
-function fechaIdeia(){if(REC){alert('Para a gravação primeiro.');return;}if((IDEIA.audio||IDEIA.arq||$('#idTx').value.trim())&&!confirm('Fechar sem mandar esta ideia?'))return;$('#dlg').close();}
+function abreIdeia(link){const d=$('#dlg');if(OCUPADO())return;d.innerHTML=`<div class="tt"><h2>Ideia</h2><button class="mini" onclick="fechaIdeia()">Fechar</button></div>${caixaIdeia()}`;IDEIA=link?{link}:{};if(link){$('#idTx').placeholder='O que você quer tirar desse vídeo?';ideiaMidia();}d.showModal();}
+function fechaIdeia(){if(REC){alert('Para a gravação primeiro.');return;}if((IDEIA.link||IDEIA.audio||IDEIA.arq||$('#idTx').value.trim())&&!confirm('Fechar sem mandar esta ideia?'))return;delete sessionStorage.ideia;$('#dlg').close();}
 $('#dlg').addEventListener('cancel',e=>{e.preventDefault();fechaIdeia();});
 
 // ---------- gravação com roteiro na tela

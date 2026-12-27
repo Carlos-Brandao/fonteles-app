@@ -234,7 +234,7 @@ function anda(n){PASS=n<0;REF=MODO==='mes'?new Date(REF.getFullYear(),REF.getMon
 
 // ---------- ideias
 function ideias(t){
-  t.innerHTML=`<div class="duas"><div><div class="card"><h3>Manda uma ideia</h3><p class="st">Fala, escreve ou cola um link, tudo aqui.</p>${caixaIdeia(P.contas.filter(c=>c.id===CONTA).map(c=>c.nome))}</div><p class="st">No Insta ou TikTok do iPhone: Compartilhar, depois Fonteles ideia. Cai nesta mesma lista.</p></div><div><h2 class="sec">O que você mandou</h2><div id="idL"></div></div></div>`;listaIdeias();
+  t.innerHTML=`<div class="duas"><div><div class="card"><h3>Manda uma ideia</h3><p class="st">Fala, escreve ou cola um link, tudo aqui.</p>${caixaIdeia(P.contas.filter(c=>c.id===CONTA).map(c=>c.nome))}</div><p class="st">No Insta ou TikTok do iPhone: Compartilhar, depois Mandar ideia. Cai nesta mesma lista.</p></div><div><h2 class="sec">O que você mandou</h2><div id="idL"></div></div></div>`;listaIdeias();
 }
 const PASSO=['ideia','roteiro','gravar','editando','aprovar','agendado','postado'];
 function listaIdeias(){const c=$('#idL');if(!c)return;c.innerHTML=P.ideias.filter(i=>CONTA==='todas'||!(i.contas||[]).length||i.contas.some(daConta)).map(i=>{const p=i.peca&&P.pecas.find(x=>x.id===i.peca),e=p?p.etapa:i.etapa,n=PASSO.indexOf(e);
