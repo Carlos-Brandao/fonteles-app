@@ -166,7 +166,7 @@ function pede(p){
   if(p.etapa==='agendado')return {g:'pronto',i:'ok',c:'ok',t:'Aprovado'};
   if(p.etapa==='aprovar')return {g:'ok',i:'ok',c:'eu',t:'Só seu OK'};
   if(p.etapa==='gravar'){const q=((p.detalhe||{}).tomadas||[]).filter(t=>!t.opcional&&!t.feita).map(t=>t.tipo),v=q.includes('video'),a=q.includes('audio');
-    return !v&&a&&!q.includes('camera')?{g:'voz',i:'voz',c:'eu',t:'Só sua voz'}:!v&&q.includes('camera')?{g:'video',i:'video',c:'eu',t:'Você filma, sem rosto'}:{g:'video',i:'video',c:'eu',t:v&&a?'Seu vídeo e voz':'Seu vídeo'};}
+    return !v&&a&&!q.includes('camera')?{g:'voz',i:'voz',c:'eu',t:'Só sua voz'}:!v&&q.includes('camera')?{g:'video',i:'video',c:'eu',t:a?'Filma sem rosto, e voz':'Você filma, sem rosto'}:{g:'video',i:'video',c:'eu',t:v&&a?'Seu vídeo e voz':'Seu vídeo'};}
   if(p.etapa==='roteiro'&&/você|\bseu\b/i.test(p.falta||'')&&grupo(p.conta)==='fonteles')return {g:'resp',i:'resp',c:'eu',t:'Resposta sua'};
   if(p.id.startsWith('vaga-'))return {g:'time',i:'ideia',c:'time',t:'Vaga aberta'};
   return {g:'time',i:'time',c:'time',t:p.etapa==='editando'?'Na edição':'Com o Estúdio'};
