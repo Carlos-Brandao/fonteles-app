@@ -11,8 +11,15 @@ const FON='@fonteles.co';
 // ---------- login (redirecionamento; funciona no atalho do iPhone). O painel volta pela raiz com state=painel
 function login(quieto){
   const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  u.search=new URLSearchParams({client_id:CONFIG.clientId,redirect_uri:RAIZ,response_type:'token',scope:SCOPE,include_granted_scopes:'true',login_hint:CONFIG.email||'',prompt:quieto?'none':'',state:NOPAINEL?'painel'+location.hash.replace('#','.'):'fone'});
+  u.search=new URLSearchParams({client_id:CONFIG.clientId,redirect_uri:RAIZ,response_type:'token',scope:SCOPE,include_granted_scopes:'true',login_hint:localStorage.email||CONFIG.email||'',prompt:quieto?'none':'',state:NOPAINEL?'painel'+location.hash.replace('#','.'):'fone'});
   location.href=u;
+}
+// a entrada do Google vale 1 h. Ao vencer com o app aberto, tenta primeiro sem mostrar tela
+function renova(){if(localStorage.entrou&&!sessionStorage.semQuieto){sessionStorage.semQuieto='1';login(true);}else login();}
+// com mais de uma conta no navegador o Google só entra sozinho se souber qual é. Fica só neste aparelho, e só da conta que tem os arquivos
+async function lembraConta(){
+  if(localStorage.email||!ARQ['semana.json'])return;
+  try{const r=await fetch(API+'/about?fields=user(emailAddress)',{headers:{Authorization:'Bearer '+TOKEN}});if(r.ok)localStorage.email=(await r.json()).user.emailAddress||'';}catch(e){}
 }
 function pegaToken(){
   const h=new URLSearchParams(location.hash.slice(1)),volta=(h.get('state')||'').match(/^painel(?:\.(\w+))?$/),velha=h.get('state')==='antigo'; // antigo.html: tela de gravar anterior, de reserva
@@ -31,13 +38,13 @@ function pegaToken(){
 function entra(caixa){
   const r=pegaToken();if(r)return true;if(r===null)return false;
   if((localStorage.entrou||localStorage.tk)&&!sessionStorage.semQuieto&&navigator.onLine!==false){caixa.innerHTML='<div class="empty">Entrando…</div>';sessionStorage.semQuieto='1';login(true);return false;}
-  caixa.innerHTML='<div class="card entrar"><h3>Entrar</h3><p class="st">'+(sessionStorage.ideia?'O link que você mandou está guardado. ':'')+'Entre com o Google da conta do Drive. Depois ele entra sozinho.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>';return false;
+  caixa.innerHTML='<div class="card entrar"><h3>Entrar</h3><p class="st">'+(sessionStorage.ideia?'O link que você mandou está guardado. ':'')+'Entre com o Google da conta do Drive. Este aparelho lembra a conta e tenta entrar sozinho depois.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>';return false;
 }
 
 // ---------- Drive
 async function g(path,opt={}){
   const r=await fetch(path.startsWith('http')?path:API+path,{...opt,headers:{Authorization:'Bearer '+TOKEN,...(opt.headers||{})}});
-  if(r.status===401){localStorage.removeItem('tk');if(!OCUPADO())login();throw new Error('login');}
+  if(r.status===401){localStorage.removeItem('tk');if(!OCUPADO()&&!window.NACAM&&!SOLTOS)renova();throw new Error('login');}
   if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,200));
   return r;
 }
@@ -53,6 +60,7 @@ async function abreDrive(){
   F.root=r.length?r[0].id:await criaPasta('Fonteles App','root');
   for(const f of await lista(F.root)){if(f.mimeType===PASTA)F[f.name]=F[f.name]||f.id;else ARQ[f.name]=f.id;}
   for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias','ensaios','lotes','lotes-decisoes'])if(!F[n])F[n]=await criaPasta(n,F.root);
+  lembraConta();
 }
 async function texto(id){return (await g(`/files/${id}?alt=media`)).text();}
 async function jsonDe(nome){return ARQ[nome]?JSON.parse(await texto(ARQ[nome])):null;}
@@ -78,14 +86,14 @@ function sobe(blob,nome,pid,onp){
 const salvaJson=(obj,nome,pid)=>sobe(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}),nome,pid);
 
 // ---------- fila: o que foi gravado fica guardado no aparelho até chegar no Drive
-const VOO=new Set();
+const VOO=new Set();let SOLTOS=0; // SOLTOS: não coube no aparelho, só existe nesta página
 const trava=(k,f)=>navigator.locks?navigator.locks.request('fila-'+k,{ifAvailable:true},l=>l?f():null):f(); // telefone e painel abertos juntos não mandam duas vezes
 const banco=()=>new Promise((ok,er)=>{const r=indexedDB.open('fonteles',1);r.onupgradeneeded=()=>r.result.createObjectStore('fila',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>er(r.error);});
 async function fila(modo,f){const d=await banco();try{return await new Promise((ok,er)=>{const t=d.transaction('fila',modo),r=f(t.objectStore('fila'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>er(t.error);});}finally{d.close();}}
 async function guardaESobe(blob,nome,pid,onp){
-  let k=null;try{k=await fila('readwrite',o=>o.add({blob,nome,pid}));VOO.add(k);}catch(e){}
+  let k=null;try{k=await fila('readwrite',o=>o.add({blob,nome,pid}));VOO.add(k);}catch(e){SOLTOS++;}
   const vai=async()=>{const r=await sobe(blob,nome,pid,onp);if(k!==null)await fila('readwrite',o=>o.delete(k)).catch(()=>{});return r;};
-  try{return k===null?await vai():await trava(k,vai);}finally{if(k!==null)VOO.delete(k);}
+  try{if(k!==null)return await trava(k,vai);const r=await vai();SOLTOS--;return r;}finally{if(k!==null)VOO.delete(k);}
 }
 async function guardadas(){try{return (await fila('readonly',o=>o.getAll())).map(x=>x.nome);}catch(e){return [];}}
 let aoEnviar=()=>{};

@@ -98,7 +98,7 @@ async function carrega(){
   tela();
   pegaEspera().then(()=>{const n=nEspera();$('#espera').innerHTML=n?`<a class="ok" href="painel/#aprovar"><span>${n} esperando seu OK</span><span>Ver</span></a>`:'';}).catch(()=>{});
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SEMANA&&!OCUPADO()&&!VOO.size&&!$('#dlg').open&&Date.now()-LIDO>6e5)abreDrive().then(carrega).catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SEMANA&&!OCUPADO()&&!window.NACAM&&!VOO.size&&!$('#dlg').open&&Date.now()-LIDO>6e5)abreDrive().then(carrega).catch(()=>{});});
 aoEnviar=()=>{if(!OCUPADO()&&SEMANA)carrega().catch(()=>{});};
 
 // ---------- o que falta em cada vídeo
@@ -188,17 +188,20 @@ function prFecha(){
   if(PR.rec){PR.rec.onstop=null;PR.rec.stop();}clearInterval(PR.tk);PR.st.getTracks().forEach(t=>t.stop());if(PR.luz)PR.luz.release().catch(()=>{});
   $('#pr').remove();document.body.style.overflow='';if(PR.env&&pronto(acha(PR.id)))ATUAL=null;PR=null;tela();scrollTo(0,0);setTimeout(reenvia,400);
 }
-function camera(id,tag,inp){ALVO=[id,tag];$(inp).click();}
-for(const s of ['#fVid','#fCam','#fGal'])$(s).onchange=e=>{const fs=[...e.target.files];e.target.value='';fs.forEach(f=>envia(f,ALVO[0],F.gravacoes,ALVO[1]));};
+// com a câmera do iPhone aberta a página não pode sair pro login: perderia o vídeo que está voltando
+function camera(id,tag,inp){ALVO=[id,tag];window.NACAM=true;$(inp).click();}
+addEventListener('pointerdown',()=>{window.NACAM=false;},true);
+for(const s of ['#fVid','#fCam','#fGal'])$(s).onchange=e=>{window.NACAM=false;const fs=[...e.target.files];e.target.value='';fs.forEach(f=>envia(f,ALVO[0],F.gravacoes,ALVO[1]));};
 
 // ---------- envio: guarda no celular primeiro e mostra o andamento no topo
 const INDO=new Map(),PRESO=[];let feitosAgora=0;
 function mostraEnvio(){
   const c=$('#envio'),v=[...INDO.values()];
   c.innerHTML=(v.length?`<div class="bar"><i style="width:${v.reduce((a,b)=>a+b,0)/v.length*100}%"></i></div>Enviando ${v.length===1?'1 gravação':v.length+' gravações'}. Não fecha o app.`:feitosAgora?`<span class="done">✓ ${feitosAgora===1?'Chegou no Drive':feitosAgora+' chegaram no Drive'}</span>`:'')
-    +(PRESO.length?`<div>${PRESO.length===1?'1 gravação não saiu e não coube':PRESO.length+' gravações não saíram e não couberam'} no celular. Não fecha o app.</div><div class="row"><button onclick="soltaPreso()">Enviar agora</button></div>`:'');
+    +(PRESO.length?`<div>${PRESO.length===1?'1 gravação não saiu e não coube':PRESO.length+' gravações não saíram e não couberam'} no celular. Não fecha o app.</div><div class="row"><button onclick="soltaPreso()">Enviar agora</button><button onclick="salvaPreso()">Salvar no celular</button></div>`:'');
 }
-function soltaPreso(){for(const x of PRESO.splice(0))manda(x.blob,x.nome,x.pid);}
+function soltaPreso(){for(const x of PRESO.splice(0)){SOLTOS--;manda(x.blob,x.nome,x.pid);}}
+function salvaPreso(){const x=PRESO[0];if(!x)return;const a=document.createElement('a');a.href=URL.createObjectURL(x.blob);a.download=x.nome;a.click();}
 async function manda(blob,nome,pid){
   if(pid===F.gravacoes)SESSAO.add(nome);INDO.set(nome,0);mostraEnvio();
   try{await guardaESobe(blob,nome,pid,p=>{INDO.set(nome,p);mostraEnvio();});INDO.delete(nome);feitosAgora++;}
