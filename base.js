@@ -116,11 +116,15 @@ async function gravaSom(btn,rotulo,aoFim){
 }
 
 // ---------- ideia: um lugar só (fala, escreve, cola link ou manda vídeo)
-let IDEIA={};
-function caixaIdeia(){return `<textarea id="idTx" placeholder="Escreve a ideia ou cola o link do reel"></textarea>
+let IDEIA={},PRAQUEM=[];
+const CONTAS=[['fonteles','@fonteles.co'],['asx','@asx.promotora'],['credjuntos','@credjuntos']]; // vai no txt da ideia, linha "contas:"
+const lerContas=x=>{const l=(x.match(/^\s*contas\s*:(.*)$/im)||['',''])[1].toLowerCase();return CONTAS.filter(c=>l.includes(c[1])).map(c=>c[1]);};
+function marcaConta(b,c){PRAQUEM=PRAQUEM.includes(c)?PRAQUEM.filter(x=>x!==c):[...PRAQUEM,c];b.setAttribute('aria-pressed',PRAQUEM.includes(c));$('#idSt').innerHTML='';}
+function caixaIdeia(ja){PRAQUEM=ja||[];return `<textarea id="idTx" placeholder="Escreve a ideia ou cola o link do reel"></textarea>
   <div class="row"><button id="idMic" onclick="gravaSom(this,'🎙 Falar de novo',(b,s)=>{IDEIA.audio=b;IDEIA.s=s;ideiaMidia();})">🎙 Falar</button><button onclick="$('#idArq').click()">▶ Vídeo ou print</button></div>
   <input type="file" id="idArq" accept="video/*,image/*" class="hide" onchange="IDEIA.arq=this.files[0];this.value='';ideiaMidia()">
-  <div class="st" id="idMd"></div><div class="row"><button class="p" onclick="mandaIdeia()">Mandar</button></div><div id="idSt"></div>`;}
+  <div class="st" id="idMd"></div><div class="qt" id="qt0">Pra qual conta? Pode marcar mais de uma</div><div class="qc" role="group" aria-labelledby="qt0">${CONTAS.map(([g,c])=>`<button class="${g}" aria-pressed="${PRAQUEM.includes(c)}" onclick="marcaConta(this,'${c}')">${c}</button>`).join('')}</div>
+  <div class="row"><button class="p" onclick="mandaIdeia()">Mandar</button></div><div id="idSt"></div>`;}
 function ideiaMidia(){const l=[];if(IDEIA.audio)l.push(`áudio de ${Math.floor(IDEIA.s/60)}:${String(IDEIA.s%60).padStart(2,'0')}`);if(IDEIA.arq)l.push(IDEIA.arq.type.startsWith('image')?'1 imagem':'1 vídeo');
   $('#idMd').innerHTML=l.length?`<span class="done">✓ ${l.join(' e ')} pra mandar</span> <button class="mini" onclick="IDEIA={};ideiaMidia()">Tirar</button>`:'';}
 let aoMandar=()=>{};
@@ -128,15 +132,16 @@ async function mandaIdeia(){
   if(REC){alert('Para a gravação primeiro.');return;}
   const cru=$('#idTx').value.trim(),cx=$('#idSt'),{audio,arq}=IDEIA;
   if(!cru&&!audio&&!arq){alert('Fala, escreve ou cola um link.');return;}
-  const lk=(cru.match(/https?:\/\/\S+/)||[''])[0],tx=cru.replace(lk,'').trim(),nome='ideia__'+carimbo(),ps=[];
-  cx.innerHTML='<div class="st">Mandando…</div>';IDEIA={};$('#idTx').value='';ideiaMidia();
+  if(!PRAQUEM.length){cx.innerHTML='<div class="falta" role="alert">Marca pra qual conta é.</div>';return;}
+  const contas=[...PRAQUEM],lk=(cru.match(/https?:\/\/\S+/)||[''])[0],tx=cru.replace(lk,'').trim(),nome='ideia__'+carimbo(),ps=[];
+  cx.innerHTML='<div class="st">Mandando…</div>';IDEIA={};$('#idTx').value='';ideiaMidia();PRAQUEM=[];document.querySelectorAll('.qc button').forEach(b=>b.setAttribute('aria-pressed',false));
   const barra=p=>{const i=cx.querySelector('.bar i');if(i)i.style.width=p*100+'%';else cx.innerHTML='<div class="bar"><i></i></div><div class="st">Mandando… não feche.</div>';};
   if(audio)ps.push(guardaESobe(audio,`${nome}__audio.${audio.type.includes('mp4')?'m4a':'webm'}`,F.ideias,barra));
   if(arq){const im=arq.type.startsWith('image');ps.push(guardaESobe(arq,`${nome}__${im?'print':'video'}.${(arq.name.split('.').pop()||(im?'jpg':'mp4')).toLowerCase()}`,F.ideias,barra));}
-  ps.push(guardaESobe(new Blob([`link: ${lk}\nbriefing: ${tx}\n${audio?'audio: 1\n':''}${arq?(arq.type.startsWith('image')?'print':'video')+': 1\n':''}`],{type:'text/plain'}),nome+'.txt',F.ideias));
+  ps.push(guardaESobe(new Blob([`link: ${lk}\ncontas: ${contas.join(', ')}\nbriefing: ${tx}\n${audio?'audio: 1\n':''}${arq?(arq.type.startsWith('image')?'print':'video')+': 1\n':''}`],{type:'text/plain'}),nome+'.txt',F.ideias));
   const ok=(await Promise.allSettled(ps)).every(r=>r.status==='fulfilled');
   cx.innerHTML=ok?'<div class="st done">✓ Chegou no Estúdio.</div>':'<div class="st">Sem internet agora. Ficou guardada neste aparelho e vai sozinha quando você abrir de novo.</div>';
-  aoMandar({id:nome,quando:new Date().toISOString(),link:lk,texto:tx,audio:!!audio,video:!!arq,etapa:'ideia',falta:ok?'Chegou. O Estúdio ainda vai ler':'Guardada neste aparelho, ainda não saiu'});
+  aoMandar({id:nome,quando:new Date().toISOString(),link:lk,texto:tx,contas,audio:!!audio,video:!!arq,etapa:'ideia',falta:ok?'Chegou. O Estúdio ainda vai ler':'Guardada neste aparelho, ainda não saiu'});
 }
 
 // ---------- o que espera o OK dele: vídeos do @fonteles.co e lote das empresas
