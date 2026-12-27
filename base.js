@@ -96,13 +96,15 @@ const nomeAparelho=()=>{const u=navigator.userAgent;return (/iPhone/.test(u)?'iP
 const diz=(t,ruim)=>{const s=$('#seSt');if(s){s.className=ruim?'st falta':'st';s.textContent=t;}};
 const campo=(id,ph,ac)=>`<input id="${id}" type="password" autocomplete="${ac}" placeholder="${ph}" aria-label="${ph}" required style="display:block;width:100%;min-height:48px;margin-top:10px;padding:0 14px;border-radius:10px;border:1px solid var(--li);background:transparent;color:inherit;font:inherit;font-size:16px">`;
 const formSenha=(nova,bt)=>`<form onsubmit="event.preventDefault();${nova?'criaSenha()':'usaSenha()'}"><input type="text" name="username" autocomplete="username" value="Fonteles" class="hide" style="display:none" tabindex="-1" aria-hidden="true">${campo('se1',nova?'Senha nova, 8 letras ou mais':'Sua senha',nova?'new-password':'current-password')}${nova?campo('se2','Repete a senha','new-password'):''}<div class="row"><button class="p" id="seBt">${bt}</button></div><div class="st" id="seSt" role="status"></div></form>`;
-function telaSenha(caixa){caixa.innerHTML=`<div class="card entrar"><h3>Entrar</h3><p class="st">${sessionStorage.ideia?'O link que você mandou está guardado. ':''}Digita sua senha. É só uma vez neste aparelho.</p>${formSenha(false,'Entrar')}<p class="st" style="margin-top:22px">Ainda não criou ou esqueceu?</p><div class="row"><button onclick="login()">Entrar com Google</button></div></div>`;}
+function telaSenha(caixa){caixa.innerHTML=`<div class="card entrar"><h3>Entrar</h3><p class="st">${sessionStorage.ideia?'O link que você mandou está guardado. ':''}Digita sua senha. É só uma vez neste aparelho.</p>${formSenha(false,'Entrar')}<p class="st" style="margin-top:22px">Ainda não criou ou esqueceu?</p><div class="row"><button onclick="sessionStorage.senha='1';login()">Entrar com Google</button></div></div>`;}
 const minutos=ms=>`${Math.ceil(ms/60e3)} min`;
 async function comSenha(f){
-  const b=$('#seBt');if(b.disabled)return;b.disabled=true;
+  const b=$('#seBt');if(b.disabled)return;
+  if(SOLTOS)return diz('Tem gravação saindo. Fecha aqui e espera ela chegar.',true); // entrar recarrega a página
+  b.disabled=true;
   try{await f();}catch(e){if(e.message!=='login')diz(navigator.onLine===false?'Sem internet agora.':'Não deu agora. Tenta de novo.',true);}finally{b.disabled=false;}
 }
-function ligaAparelho(ch){localStorage.ap=ch;for(const k of ['tk','entrou','email'])localStorage.removeItem(k);delete sessionStorage.semQuieto;location.reload();}
+function ligaAparelho(ch){localStorage.ap=ch;for(const k of ['tk','entrou','email'])localStorage.removeItem(k);delete sessionStorage.semQuieto;delete sessionStorage.senha;location.reload();}
 const usaSenha=()=>comSenha(async()=>{
   const v=$('#se1').value;diz('Conferindo…');
   const s=await chama({a:'sal'});if(!s.tem)return diz('Ainda não tem senha. Entra com o Google só desta vez pra criar.',true);
@@ -119,22 +121,31 @@ const criaSenha=()=>comSenha(async()=>{
   const f=await sobe(new Blob(['prova']),await sha(s)+'.prova',F.root),r=await chama({a:'criar',prova:f.id,s,sal,k,ch,nome:nomeAparelho()});
   if(!r.ok)throw new Error(r.erro);ligaAparelho(ch);
 });
-const caixaSenha=()=>{let c=$('#senha');if(!c){c=document.createElement('div');c.id='senha';c.style.cssText='max-width:420px;margin:12px auto';$('#app').before(c);}return c;};
-// entrou com o Google e a senha existe na ponte: convida pra não precisar mais
-async function convida(){
-  if(!CONFIG.ponte||PONTE||!ARQ['semana.json']||$('#senha'))return;
-  let s;try{s=await chama({a:'sal'});}catch(e){return;}
-  const c=caixaSenha();c.innerHTML=`<div class="card" style="padding:16px"><b>${s.tem?'Usa sua senha neste aparelho':'Cria uma senha só sua'}</b><div class="st">${s.tem?'Digita uma vez e o Google não aparece mais aqui.':'Digita uma vez em cada aparelho e o Google não aparece mais.'}</div><div class="row"><button class="p" onclick="abreForm(${!s.tem})">${s.tem?'Usar senha':'Criar senha'}</button></div></div>`;
+// a senha ocupa a tela inteira: nunca aparece junto com os cards
+const fechaSenha=()=>{const c=$('#senha');if(c)c.remove();};
+function caixaSenha(){
+  let c=$('#senha');if(c)return c.firstChild;
+  c=document.createElement('dialog');c.id='senha';c.setAttribute('aria-label','Senha');c.style.cssText='position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--bg);color:var(--tx);overflow:auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(28px + env(safe-area-inset-bottom))';
+  c.innerHTML='<div style="max-width:420px;margin:0 auto"></div>';c.addEventListener('close',fechaSenha);document.body.append(c);c.showModal();return c.firstChild;
 }
-function abreForm(nova){caixaSenha().innerHTML=`<div class="card" style="padding:16px"><b>${nova?'Senha nova':'Sua senha'}</b>${formSenha(nova,nova?'Criar senha':'Entrar')}${nova?'':'<div class="row"><button onclick="abreForm(true)">Esqueci, criar outra</button></div>'}<p class="st">${nova?'Só você sabe esta senha. Criar outra desliga os aparelhos antigos.':''}</p></div>`;$('#se1').focus();}
-function rodape(){if($('#rodape'))return;const p=document.createElement('p');p.id='rodape';p.className='st';p.style.cssText='text-align:center;margin:22px 0';p.innerHTML='<button class="mini" style="min-height:44px" onclick="verAparelhos()">Senha e aparelhos</button>';$('#app').after(p);}
+// entrou com o Google: o convite é só um link no rodapé. A tela da senha abre sozinha se ele veio do "não criou ou esqueceu" ou do "trocar"
+async function convida(){
+  if(!CONFIG.ponte||PONTE||!ARQ['semana.json']||$('#rodape'))return;
+  const quis=sessionStorage.senha,ini=Date.now();delete sessionStorage.senha;
+  let s;try{s=await chama({a:'sal'});}catch(e){return;}
+  rodape(s.tem?'Usar minha senha neste aparelho':'Criar minha senha',()=>abreForm(!s.tem));
+  if(quis&&Date.now()-ini<ESPERASENHA&&!$('#dlg').open)abreForm(quis==='nova'||!s.tem);
+}
+const ESPERASENHA=5000;
+function abreForm(nova){if(OCUPADO())return;caixaSenha().innerHTML=`<div class="card entrar"><h3>${nova?'Senha nova':'Sua senha'}</h3><p class="st">${nova?'Só você sabe esta senha. Digita uma vez em cada aparelho. Criar outra desliga os aparelhos antigos.':'Digita uma vez e o Google não aparece mais aqui.'}</p>${formSenha(nova,nova?'Criar senha':'Entrar')}<div class="row">${nova?'':'<button onclick="abreForm(true)">Esqueci, criar outra</button>'}<button onclick="fechaSenha()">Agora não</button></div></div>`;$('#se1').focus();}
+function rodape(t='Senha e aparelhos',f=verAparelhos){if($('#rodape'))return;const p=document.createElement('p');p.id='rodape';p.className='st';p.style.cssText='text-align:center;margin:22px 0';p.innerHTML=`<button class="mini" style="min-height:44px">${t}</button>`;p.firstChild.onclick=()=>f();$('#app').after(p);}
 async function verAparelhos(){
-  if(OCUPADO())return;const c=caixaSenha(),dt=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});c.innerHTML='<div class="card" style="padding:16px"><span class="st">Abrindo…</span></div>';c.scrollIntoView({block:'center'});
-  try{const l=await ponte('aparelhos');c.innerHTML=`<div class="card" style="padding:16px"><b>Aparelhos com a sua senha</b>${l.map(a=>`<div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${esc(a.nome)}<br><span class="st">${a.eu?'este aparelho':'usado em '+dt(a.visto)}</span></span><button style="flex:0 0 auto;padding:0 16px" onclick="tiraAparelho('${a.id}',${a.eu})">Desligar</button></div>`).join('')}<div class="row"><button onclick="trocaSenha()">Trocar senha</button><button onclick="caixaSenha().remove()">Fechar</button></div></div>`;}
-  catch(e){if(e.message!=='login')c.innerHTML='<div class="card" style="padding:16px"><span class="st">Não abriu agora.</span></div>';}
+  if(OCUPADO())return;const c=caixaSenha(),dt=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});c.innerHTML='<div class="card" style="padding:16px"><span class="st">Abrindo…</span></div>';
+  try{const l=await ponte('aparelhos');c.innerHTML=`<div class="card" style="padding:16px"><b>Aparelhos com a sua senha</b>${l.map(a=>`<div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${esc(a.nome)}<br><span class="st">${a.eu?'este aparelho':'usado em '+dt(a.visto)}</span></span><button style="flex:0 0 auto;padding:0 16px" onclick="tiraAparelho('${a.id}',${a.eu})">Desligar</button></div>`).join('')}<div class="row"><button onclick="trocaSenha()">Trocar senha</button><button onclick="fechaSenha()">Fechar</button></div></div>`;}
+  catch(e){if(e.message!=='login')c.innerHTML='<div class="card" style="padding:16px"><span class="st">Não abriu agora.</span><div class="row"><button onclick="fechaSenha()">Fechar</button></div></div>';}
 }
 async function tiraAparelho(id,eu){if(!confirm(eu?'Desligar este aparelho? Vai pedir a senha de novo.':'Desligar este aparelho? Ele vai pedir a senha de novo.'))return;try{await ponte('cancela',{id});}catch(e){alert('Não deu agora. Tenta de novo.');return;}if(eu){localStorage.removeItem('ap');await semGaveta();location.reload();}else verAparelhos();}
-function trocaSenha(){if(confirm('Pra trocar, entra com o Google só desta vez.')){localStorage.removeItem('ap');login();}}
+function trocaSenha(){if(confirm('Pra trocar, entra com o Google só desta vez.')){localStorage.removeItem('ap');sessionStorage.senha='nova';login();}}
 
 // ---------- Drive
 async function g(path,opt={}){
@@ -157,7 +168,8 @@ async function abreDrive(){
   F.root=r.length?r[0].id:await criaPasta('Fonteles App','root');
   for(const f of await lista(F.root)){if(f.mimeType===PASTA)F[f.name]=F[f.name]||f.id;else ARQ[f.name]=f.id;}
   for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias','ensaios','lotes','lotes-decisoes'])if(!F[n])F[n]=await criaPasta(n,F.root);
-  lembraConta();convida();
+  lembraConta();
+  const quer=sessionStorage.senha,c=convida();if(quer)await Promise.race([c,espera(ESPERASENHA)]); // a senha vem antes dos cards, sem segurar o app se a ponte demorar
 }
 async function texto(id){if(PONTE)return adiantado('textos',id)??ponte('texto',{id});return (await g(`/files/${id}?alt=media`)).text();}
 async function jsonDe(nome){return ARQ[nome]?JSON.parse(await texto(ARQ[nome])):null;}
