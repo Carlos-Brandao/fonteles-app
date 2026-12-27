@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EDECE8">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="../icon-180.png">
+<title>Fonteles · painel</title>
+<style>
+:root{--bg:#EDECE8;--folha:#F8F7F4;--li:#D6D2CA;--tx:#241D1A;--mu:#6F655E;--ac:#5A3B2E;--ok:#1E6B45;--al:#9A5B00;--fon:#5A3B2E;--asx:#1D2F73;--cre:#00794B;--se:ui-serif,"New York",Georgia,serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;padding-bottom:40px}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--ac)}h1,h2,h3{font-variant-numeric:lining-nums;font-family:var(--se);font-weight:600;margin:0;line-height:1.2}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.hide{display:none!important}.st{color:var(--mu);font-size:13px}.done{color:var(--ok)}.empty{color:var(--mu);padding:48px 10px;text-align:center}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--li);padding:calc(env(safe-area-inset-top) + 14px) 28px 0}
+.topo{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.topo h1{font-size:22px}.topo .st{margin-left:auto}
+.contas{display:flex;gap:6px;flex-wrap:wrap}
+.contas button{border:1px solid var(--li);background:none;border-radius:99px;padding:7px 14px;font-size:14px;cursor:pointer}
+.contas button.on{background:var(--tx);border-color:var(--tx);color:var(--bg)}
+nav{display:flex;gap:24px;margin-top:10px}
+nav button{border:0;background:none;padding:10px 0;cursor:pointer;color:var(--mu);border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--tx);font-weight:600;border-color:var(--ac)}
+nav em{font-style:normal;background:var(--ac);color:#fff;border-radius:99px;font-size:12px;padding:1px 7px;margin-left:4px}nav em:empty{display:none}
+main{padding:22px 28px;max-width:1720px;margin:0 auto}
+#fila:empty{display:none}#fila{margin:14px 28px 0;padding:12px 16px;background:var(--folha);border-radius:12px}
+.aviso{background:#F3E6CC;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+/* esteira */
+.est{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;align-items:start}
+.col>h2{font-size:17px;display:flex;justify-content:space-between;align-items:baseline;padding-bottom:8px;border-bottom:2px solid var(--tx);margin-bottom:10px}.col>h2 span{font:500 14px system-ui;color:var(--mu)}
+.pc{display:block;width:100%;text-align:left;border:0;background:var(--folha);border-radius:10px;padding:11px 12px;margin-bottom:8px;cursor:pointer;overflow-wrap:anywhere}
+.pc:hover{background:#fff}
+.pc img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;border-radius:6px;margin-bottom:8px;display:block}
+.pc b{display:block;line-height:1.3;font-weight:600}.pc .f{display:block;margin-top:5px;font-size:13px;line-height:1.35;color:var(--mu)}
+.ct{display:block;font-size:12.5px;font-weight:600;margin-bottom:3px}.ct.fonteles{color:var(--fon)}.ct.asx{color:var(--asx)}.ct.credjuntos{color:var(--cre)}
+.dia{display:block;margin-top:6px;font-size:13px}
+.mais{border:0;background:none;color:var(--ac);text-decoration:underline;cursor:pointer;padding:6px 0;font-size:13px}
+.ir{display:none}
+/* calendário */
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.barra h2{font-size:24px;margin-right:auto}
+.bt,.row button,.row .btn{border:1px solid var(--li);background:var(--folha);border-radius:10px;padding:9px 14px;cursor:pointer;text-decoration:none;color:var(--tx);text-align:center}
+.bt.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mu);margin-bottom:12px;align-items:center}.leg>span{display:inline-flex;align-items:center}.leg .ev{display:inline-block;margin:0 5px 0 0;padding:1px 7px;width:auto;cursor:default}
+.mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--li);border-left:1px solid var(--li)}
+.mes>.sm{padding:6px 8px;font-size:13px;color:var(--mu)}.mes>div{border-right:1px solid var(--li);border-bottom:1px solid var(--li)}
+.d{min-height:112px;padding:6px;background:var(--folha);cursor:pointer}.d.fora{background:none;opacity:.45}.d.hoje>span{background:var(--tx);color:var(--bg);border-radius:99px;padding:1px 8px}
+.d>span{font-size:13px}.d .vz{color:#A39A92;font-size:12.5px;margin-top:6px}
+.ev{display:block;width:100%;text-align:left;border:1.5px solid var(--c);border-radius:6px;padding:3px 6px;margin-top:4px;font-size:12.5px;line-height:1.25;cursor:pointer;background:none;color:var(--c);overflow:hidden;overflow-wrap:anywhere}
+.ev i{font-style:normal;font-weight:700}
+.ev.fonteles{--c:var(--fon)}.ev.asx{--c:var(--asx)}.ev.credjuntos{--c:var(--cre)}.ev.n{--c:var(--mu)}
+.ev.agendado{background:var(--c);color:#fff}.ev.previsto{border-style:dashed;font-weight:400}.ev.postado{border-color:transparent;background:color-mix(in srgb,var(--c) 13%,transparent)}
+.pts{display:none}
+.sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}.sem .d{border-radius:12px;min-height:220px;cursor:default;padding:10px}.sem .d>span{font-family:var(--se);font-size:16px;font-weight:600}
+#doDia{margin-top:18px}#doDia h3{font-size:19px;margin-bottom:10px}.lin{max-width:640px}
+/* cartões */
+.duas{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:36px;align-items:start}
+.card{background:var(--folha);border-radius:14px;padding:18px;margin-bottom:14px}.card h3{font-size:19px;margin-bottom:6px}.entrar{max-width:420px;margin:60px auto}
+textarea,input.in{width:100%;border:1px solid var(--li);background:#fff;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:16px}textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.row button,.row .btn{flex:1 1 130px}.row button.p,.row .btn.p{background:var(--ac);border-color:var(--ac);color:#fff}.row button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+button:disabled{opacity:.45}.mini{border:0;background:none;text-decoration:underline;cursor:pointer;color:var(--ac)}
+.rec{animation:pu 1s infinite}@keyframes pu{50%{opacity:.55}}@media(prefers-reduced-motion:reduce){.rec{animation:none}}
+.bar{height:6px;background:var(--li);border-radius:3px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ac);width:0}
+.idl{border-top:1px solid var(--li);padding:14px 0;overflow-wrap:anywhere}.idl b{display:block}.passos{display:flex;gap:4px;margin:9px 0 5px;max-width:420px}.passos i{flex:1;height:5px;border-radius:3px;background:var(--li)}.passos i.ja{background:var(--ac)}
+.apr{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;align-items:start}.apr .card{margin:0}
+.md{margin:10px 0;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}.md img{width:100%;border-radius:8px;flex:0 0 100%;scroll-snap-align:center}.md.v img{flex-basis:88%}.md>button{flex:1;padding:26px}
+video{width:100%;max-height:64vh;border-radius:10px;background:#000;display:block}
+.lgd{white-space:pre-line;font-size:14px;margin-top:8px}details{margin-top:10px}summary{cursor:pointer;font-weight:600}
+.lbl{font-size:13px;color:var(--mu);margin-top:14px}.nota{background:#F3E6CC;border-radius:8px;padding:8px 10px;font-size:14px;margin-top:8px}
+.sec{font-size:20px;margin:26px 0 12px}.sec:first-child{margin-top:0}
+/* números */
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px;align-items:start}
+.tr{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:14px 0}.tr div{min-width:0}.tr strong{display:block;font:600 25px/1.2 system-ui;letter-spacing:-.01em;font-variant-numeric:tabular-nums}.tr strong.no{font:500 15px/1.3 system-ui;color:var(--mu);padding:5px 0}.tr small{color:var(--mu);display:block;line-height:1.3}
+.evo{width:100%;height:90px;display:block}ol.top{margin:8px 0 0;padding-left:20px}ol.top li{padding:5px 0}ol.top small{display:block;color:var(--mu)}
+dialog{border:0;border-radius:16px;padding:22px;width:min(560px,calc(100vw - 24px));max-height:88vh;overflow:auto;background:var(--folha);color:var(--tx)}dialog::backdrop{background:rgba(36,29,26,.5)}dialog h2{font-size:23px;margin:4px 40px 8px 0}
+.x{position:absolute;right:12px;top:12px;border:0;background:none;font-size:22px;width:40px;height:40px;cursor:pointer}.fl{margin-top:9px}.fl em{font-style:normal;color:var(--mu);font-size:13px;display:block}
+@media(max-width:1080px){.ir{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}.ir button{border:0;background:var(--folha);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}.col{scroll-margin-top:110px}.est{display:block}.col{margin-bottom:24px}.col .pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}.pc{margin:0;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-content:start}.pc>*{grid-column:2}.pc img{grid-column:1;grid-row:1/9;width:64px;height:80px;margin:0}.pc:not(:has(img))>*{grid-column:1/3}.sem{display:block}.sem .d{min-height:0;margin-bottom:8px}}
+@media(max-width:760px){
+ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}header{padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}main{padding:14px}#fila{margin:12px 14px 0}
+ .topo{gap:8px}.topo h1{font-size:19px}.contas{width:100%;order:3;flex-wrap:nowrap;gap:5px}.contas button{padding:7px 0;font-size:13px;flex:1 1 auto}
+ nav{position:fixed;z-index:6;left:0;right:0;bottom:0;margin:0;gap:0;background:var(--folha);border-top:1px solid var(--li);padding:0 4px env(safe-area-inset-bottom)}nav button{flex:1;font-size:12.5px;padding:17px 0;border-bottom:0;border-top:2px solid transparent}nav em{font-size:11px;padding:1px 5px;margin-left:2px}
+ .col .pcs{grid-template-columns:1fr}.duas{display:block}.barra h2{width:100%;font-size:22px}.barra .bt{flex:1;padding:9px 6px}
+ .mes .d{min-height:62px;padding:4px;text-align:center}.mes .ev,.mes .vz{display:none}.mes .d.sel{box-shadow:inset 0 0 0 2px var(--tx)}.mes>.sm{padding:5px 0;text-align:center}
+ .pts{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;margin-top:5px}.pts i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c)}.pts .fonteles{--c:var(--fon)}.pts .asx{--c:var(--asx)}.pts .credjuntos{--c:var(--cre)}.pts .agendado{background:var(--c)}.pts .previsto{border-style:dotted}.pts .postado{background:color-mix(in srgb,var(--c) 35%,transparent);border-color:transparent}
+ .tr{grid-template-columns:1fr 1fr}.apr{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header><div class="topo"><h1>Fonteles</h1><a class="st" href="../">Gravar</a><div class="contas" id="contas"></div><span class="st" id="lido"></span></div>
+<nav id="nav"><button data-t="esteira">Esteira</button><button data-t="calendario">Calendário</button><button data-t="ideias">Ideias</button><button data-t="aprovar">Aprovar<em id="nA"></em></button><button data-t="numeros">Números</button></nav></header>
+<div id="fila"></div>
+<main id="app"><div class="empty">Carregando…</div></main>
+<dialog id="dlg"></dialog>
+<script src="../config.js"></script><script src="../base.js"></script>
+<script>
+const app=$('#app'),ET=[['ideia','Ideia'],['roteiro','Roteiro'],['gravar','Falta gravar'],['editando','Editando'],['aprovar','Esperando OK'],['agendado','Agendado'],['postado','Postado']],NOME=Object.fromEntries(ET);
+const SEMD=['dom','seg','ter','qua','qui','sex','sáb'],MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let P=null,ABA='esteira',CONTA=localStorage.conta||'todas',MODO=localStorage.modoCal||'mes',REF=new Date(),SEL=null,PASS=false,TUDO=false,PER=30;
+// datas sempre no relógio de Fortaleza
+const loc=q=>new Date(new Date(q).toLocaleString('en-US',{timeZone:'America/Fortaleza'})),iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,hoje=()=>iso(loc(Date.now()));
+const dm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'),hr=d=>d.getHours()+'h'+(d.getMinutes()?String(d.getMinutes()).padStart(2,'0'):'');
+const quando=q=>{const d=loc(q);return `${SEMD[d.getDay()]} ${dm(d)}${d.getFullYear()!==loc(Date.now()).getFullYear()&&Math.abs(d-Date.now())>9e9?'/'+d.getFullYear():''}, ${hr(d)}`;};
+const grupo=c=>((P.contas.find(x=>x.perfis.includes(c))||{}).id)||'fonteles',daConta=c=>CONTA==='todas'||grupo(c)===CONTA,pecas=()=>P.pecas.filter(p=>p.etapa!=='tirado'&&daConta(p.conta));
+const TIPO={video:'Vídeo',carrossel:'Carrossel',card:'Card'},num=n=>n==null?null:Number(n).toLocaleString('pt-BR');
+const seguro=l=>/^https:\/\//.test(l||'')?esc(l):'';
+
+async function init(){
+  if(!entra(app))return;
+  const h=location.hash.slice(1);if(['esteira','calendario','ideias','aprovar','numeros'].includes(h))ABA=h;
+  try{await abreDrive();P=await jsonDe('painel.json');
+    if(!P){app.innerHTML='<div class="empty">O painel ainda não recebeu dados do Estúdio. Tenta de novo em 5 minutos.</div>';return;}
+    if(!P.contas.some(c=>c.id===CONTA))CONTA='todas';
+    await agora();topo();render();reenvia();
+  }catch(e){if(e.message!=='login')app.innerHTML=`<div class="empty">Não carregou: ${esc(e.message)}<div class="row" style="max-width:240px;margin:16px auto"><button onclick="location.reload()">Tentar de novo</button></div></div>`;}
+}
+// painel.json sai do Mac a cada 5 min; as respostas e ideias mais novas são lidas direto do Drive
+async function agora(){
+  const [ids]=await Promise.all([lista(F.ideias),pegaEspera()]);
+  sobreLote();
+  const novas=APV.filter(f=>new Date(f.createdTime)>new Date(P.gerado));
+  const ds=(await Promise.all(novas.map(f=>texto(f.id).then(JSON.parse).catch(()=>null)))).filter(Boolean).sort((a,b)=>a.quando<b.quando?-1:1);ds.forEach(sobreVideo);
+  const tem=new Set(P.ideias.map(i=>i.id)),nov={};
+  for(const f of ids){const m=f.name.match(/^(ideia__\d[0-9T:.Z-]+?)(?:__|\.(?=\w+$))/);if(m&&!tem.has(m[1]))(nov[m[1]]=nov[m[1]]||[]).push(f);}
+  for(const k in nov){const t=nov[k].find(f=>f.name.endsWith('.txt')),x=t?await texto(t.id):'',lk=(x.match(/https?:\/\/\S+/)||[''])[0];
+    P.ideias.unshift({id:k,quando:nov[k][0].createdTime,link:lk,texto:x.replace(lk,'').replace(/^\s*(link|briefing)\s*:\s*|^\s*(audio|video|print)\s*:\s*1\s*$/gim,'').trim(),audio:nov[k].some(f=>/__audio/.test(f.name)),video:nov[k].some(f=>/__(video|print)/.test(f.name)),etapa:'ideia',falta:'Chegou. O Estúdio ainda vai ler'});}
+}
+function sobreLote(){if(!LOTE)return;for(const l of LOTE.pecas){const p=P.pecas.find(x=>x.id===l.id),d=respLote(l);if(!p||p.etapa==='postado')continue;
+  if(d==='aprovado'){if(p.etapa!=='agendado')Object.assign(p,{etapa:'agendado',previsto:false,falta:'O time posta no dia'});}
+  else if(d==='tirar')p.etapa='tirado';
+  else if(d==='ajuste'){if(p.etapa!=='editando')Object.assign(p,{etapa:'editando',previsto:true,ajuste:true,falta:'Ajuste que você pediu'});}
+  else Object.assign(p,{etapa:'aprovar',previsto:true,falta:'Falta seu OK'});}}
+function sobreVideo(d){const p=P.pecas.find(x=>x.video===d.video);if(!p||p.etapa==='postado')return;
+  if(d.decisao==='ajuste')Object.assign(p,{etapa:'editando',previsto:true,falta:'Ajuste que você pediu: '+(d.nota||'sem nota')});
+  else Object.assign(p,{etapa:'agendado',previsto:false,data_hora:d.postar_em||d.quando,falta:d.postar_em?'O time posta no dia':'Aprovado. O time está postando'});}
+
+function topo(){
+  $('#contas').innerHTML=[{id:'todas',nome:'Todas'},...P.contas].map(c=>`<button class="${CONTA===c.id?'on':''}" aria-pressed="${CONTA===c.id}" onclick="CONTA=localStorage.conta='${c.id}';topo();render()">${esc(c.nome)}</button>`).join('');
+  document.querySelectorAll('#nav button').forEach(b=>{b.classList.toggle('on',b.dataset.t===ABA);b.onclick=()=>vai(b.dataset.t);});
+  $('#nA').textContent=nEspera()||'';const d=loc(P.gerado);$('#lido').textContent=`Lido ${iso(d)===hoje()?'hoje':'em '+dm(d)}, ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function vai(t){ABA=t;history.replaceState(null,'','#'+t);topo();render();scrollTo(0,0);}
+function render(){if(REC)REC.stop();const velho=Date.now()-new Date(P.gerado)>3*36e5;
+  app.innerHTML=(velho?'<div class="aviso">Os dados estão parados há mais de 3 horas. O Mac do Estúdio deve estar desligado.</div>':'')+'<div id="tela"></div>';({esteira,calendario,ideias,aprovar,numeros})[ABA]($('#tela'));}
+
+// ---------- esteira
+const conta=p=>`<span class="ct ${grupo(p.conta)}">${esc(p.conta)}${p.rede==='tiktok'?' · TikTok':''}</span>`;
+const diaDe=p=>!p.data_hora?'Sem dia':p.etapa==='postado'?'Postado '+quando(p.data_hora):p.etapa==='agendado'?quando(p.data_hora):'Previsto '+quando(p.data_hora);
+const cartao=p=>`<button class="pc" onclick="abre(${P.pecas.indexOf(p)})">${p.mini?`<img src="${esc(p.mini)}" alt="">`:''}${conta(p)}<b>${esc(p.titulo)}</b><span class="dia">${esc(diaDe(p))}</span>${p.falta?`<span class="f">${esc(p.falta)}</span>`:''}</button>`;
+function esteira(t){
+  const L=pecas(),lim=Date.now()-30*864e5;
+  t.innerHTML='<div class="ir">'+ET.map(([k,n])=>`<button onclick="$('#c-${k}').scrollIntoView({behavior:'smooth'})">${n} <b>${L.filter(p=>p.etapa===k&&(k!=='postado'||TUDO||new Date(p.data_hora)>lim)).length}</b></button>`).join('')+'</div><div class="est">'+ET.map(([k,n])=>{let c=L.filter(p=>p.etapa===k),fora=0;
+    if(k==='postado'){c.sort((a,b)=>a.data_hora<b.data_hora?1:-1);const r=c.filter(p=>new Date(p.data_hora)>lim);fora=c.length-r.length;if(!TUDO)c=r;}
+    return `<section class="col" id="c-${k}"><h2>${n}<span>${c.length}</span></h2><div class="pcs">${c.map(cartao).join('')||'<span class="st">Nada aqui</span>'}</div>${fora&&k==='postado'?`<button class="mais" onclick="TUDO=!TUDO;render()">${TUDO?'Só os últimos 30 dias':`Ver mais ${fora} antigo${fora>1?'s':''}`}</button>`:''}</section>`;}).join('')+'</div>';
+}
+function abre(i){
+  const p=P.pecas[i],d=p.detalhe||{},l=LOTE&&LOTE.pecas.find(x=>x.id===p.id),fl=(n,v)=>v?`<div class="fl"><em>${n}</em>${v}</div>`:'',D=$('#dlg');
+  D.innerHTML=`<button class="x" aria-label="Fechar" onclick="$('#dlg').close()">✕</button>${conta(p)}<h2>${esc(p.titulo)}</h2>
+   ${fl('Onde está',esc(p.ajuste?'Editando, com ajuste seu':NOME[p.etapa]||'Fora'))}${fl('Dia',esc(diaDe(p)))}${fl('O que falta',esc(p.falta))}${fl('Tipo',esc([TIPO[p.tipo]||p.tipo,d.formato,d.duracao].filter(Boolean).join(' · ')))}
+   ${p.data_limite&&p.etapa!=='postado'?fl('Postar até',p.data_limite.split('-').reverse().join('/')):''}
+   ${fl('Seu briefing',esc(d.briefing))}${fl('Pergunta',esc(d.pergunta))}
+   ${d.ref?fl('Referência',`<a href="${seguro(d.ref.link)}" target="_blank" rel="noopener">${esc(d.ref.perfil||'abrir')}</a>`):''}
+   ${(d.ganchos||[]).length?`<details><summary>Ganchos</summary>${d.ganchos.map(x=>fl('',esc(x))).join('')}</details>`:''}
+   ${(d.blocos||[]).length?`<details><summary>Roteiro</summary>${d.blocos.map(b=>fl(esc(b.nome+' · '+b.t),esc(b.fala))).join('')}</details>`:''}
+   ${l?`<details><summary>Legenda</summary><div class="lgd">${esc(l.legenda)}</div></details>`:''}
+   <div class="row">${p.etapa==='aprovar'&&!p.no_chat?`<button class="p" onclick="$('#dlg').close();vai('aprovar')">Ver e aprovar</button>`:''}${p.etapa==='gravar'&&d.tomadas?`<a class="btn p" href="../#${esc(p.id)}">Gravar</a>`:''}
+   ${seguro(p.link)?`<a class="btn" href="${seguro(p.link)}" target="_blank" rel="noopener">Abrir post</a>`:''}${seguro(p.link_x)?`<a class="btn" href="${seguro(p.link_x)}" target="_blank" rel="noopener">Abrir no X</a>`:''}</div>`;
+  D.showModal();
+}
+$('#dlg').onclick=e=>{if(e.target===$('#dlg'))$('#dlg').close();};
+
+// ---------- calendário
+const est3=p=>p.etapa==='postado'?'postado':p.etapa==='agendado'?'agendado':p.etapa==='aprovar'&&!p.no_chat?'espera':'previsto',SIN={postado:'✓',agendado:'●',espera:'?',previsto:''};
+const doDia=k=>pecas().filter(p=>p.data_hora&&iso(loc(p.data_hora))===k).sort((a,b)=>a.data_hora<b.data_hora?-1:1);
+const ev=p=>`<button class="ev ${grupo(p.conta)} ${est3(p)}" title="${esc(p.conta+': '+p.titulo)}" onclick="event.stopPropagation();abre(${P.pecas.indexOf(p)})"><i>${SIN[est3(p)]}</i> ${est3(p)==='previsto'?'':hr(loc(p.data_hora))+' '}${esc(p.titulo)}</button>`;
+function calendario(t){
+  const h=hoje(),dias=[],ini=new Date(REF);
+  if(MODO==='mes')ini.setDate(1);ini.setDate(ini.getDate()-ini.getDay());
+  const este=MODO==='mes'&&REF.getMonth()===new Date().getMonth()&&REF.getFullYear()===new Date().getFullYear()&&!PASS;
+  if(este){ini.setTime(new Date(h+'T12:00').getTime());ini.setDate(ini.getDate()-ini.getDay()-7);}
+  const fim=este?new Date(+ini+41*864e5):MODO==='mes'?new Date(REF.getFullYear(),REF.getMonth()+1,0):null;
+  for(let d=new Date(ini);MODO==='mes'?(d<=fim||(!este&&d.getDay())):dias.length<7;d.setDate(d.getDate()+1))dias.push(new Date(d));
+  const tit=este?`${dm(dias[0])} a ${dm(dias[41])}`:MODO==='mes'?`${MES[REF.getMonth()][0].toUpperCase()+MES[REF.getMonth()].slice(1)} de ${REF.getFullYear()}`:`${dm(dias[0])} a ${dm(dias[6])}`;
+  const cel=d=>{const k=iso(d),L=doDia(k);return `<div class="d ${MODO==='mes'&&!este&&d.getMonth()!==REF.getMonth()?'fora':''} ${k===h?'hoje':''} ${k===SEL?'sel':''}" ${MODO==='mes'?`onclick="SEL='${k}';render();$('#doDia').scrollIntoView({block:'nearest'})"`:''}><span>${MODO==='mes'?(d.getDate()===1||(este&&+d===+dias[0])?d.getDate()+' '+MES[d.getMonth()].slice(0,3):d.getDate()):SEMD[d.getDay()]+' '+dm(d)}</span>${L.map(ev).join('')}<div class="pts">${MODO==='mes'?L.map(p=>`<i class="${grupo(p.conta)} ${est3(p)}"></i>`).join(''):''}</div>${!L.length&&k>=h?'<div class="vz">vazio</div>':''}</div>`;};
+  t.innerHTML=`<div class="barra"><h2>${tit}</h2><button class="bt ${MODO==='mes'?'on':''}" onclick="MODO=localStorage.modoCal='mes';render()">Mês</button><button class="bt ${MODO==='semana'?'on':''}" onclick="MODO=localStorage.modoCal='semana';render()">Semana</button><button class="bt" aria-label="Anterior" onclick="anda(-1)">‹</button><button class="bt" onclick="REF=new Date();PASS=false;SEL=hoje();render()">Hoje</button><button class="bt" aria-label="Próximo" onclick="anda(1)">›</button></div>
+   <div class="leg"><span><span class="ev n agendado">●</span>Agendado, com seu OK</span><span><span class="ev n espera">?</span>Esperando OK</span><span><span class="ev n previsto">&nbsp;&nbsp;</span>Previsto</span><span><span class="ev n postado">✓</span>Postado</span></div>
+   ${MODO==='mes'?`<div class="mes">${SEMD.map(s=>`<div class="sm">${s}</div>`).join('')}${dias.map(cel).join('')}</div>`:`<div class="sem">${dias.map(cel).join('')}</div>`}
+   ${este?'<button class="mais" onclick="PASS=true;render()">Ver o mês desde o dia 1</button>':''}<div id="doDia"></div><p class="st">Agendado quer dizer que você aprovou e tem dia. Quem posta é o time, no dia: nada fica programado dentro do Instagram.</p>`;
+  if(MODO==='mes'){SEL=SEL||h;const L=doDia(SEL),d=new Date(SEL+'T12:00');$('#doDia').innerHTML=`<h3>${SEMD[d.getDay()]}, ${dm(d)}</h3><div class="lin">${L.map(cartao).join('<div style="height:8px"></div>')||`<p class="st">${SEL>=h?'Dia vazio.':'Nada saiu neste dia.'}</p>`}</div>`;}
+}
+function anda(n){PASS=n<0;REF=MODO==='mes'?new Date(REF.getFullYear(),REF.getMonth()+n,1):new Date(REF.getFullYear(),REF.getMonth(),REF.getDate()+7*n);if(MODO==='mes')SEL=REF.getMonth()===new Date().getMonth()&&REF.getFullYear()===new Date().getFullYear()?hoje():iso(REF);render();}
+
+// ---------- ideias
+function ideias(t){
+  t.innerHTML=`<div class="duas"><div><div class="card"><h3>Manda uma ideia</h3><p class="st">Fala, escreve ou cola um link, tudo aqui. Vira peça do ${FON}.</p>${caixaIdeia()}</div><p class="st">No Insta ou TikTok do iPhone: Compartilhar, depois Fonteles ideia. Cai nesta mesma lista.</p></div><div><h2 class="sec">O que você mandou</h2><div id="idL"></div></div></div>`;listaIdeias();
+}
+const PASSO=['ideia','roteiro','gravar','editando','aprovar','agendado','postado'];
+function listaIdeias(){const c=$('#idL');if(!c)return;c.innerHTML=P.ideias.map(i=>{const p=i.peca&&P.pecas.find(x=>x.id===i.peca),e=p?p.etapa:i.etapa,n=PASSO.indexOf(e);
+  return `<div class="idl"><b>${esc(i.texto||(i.audio?'Ideia em áudio':i.video?'Vídeo ou print que você mandou':'Link sem comentário'))}</b><span class="st">${quando(i.quando)}${seguro(i.link)?` · <a href="${seguro(i.link)}" target="_blank" rel="noopener">abrir o link</a>`:''}${i.audio?' · com áudio':''}</span>
+  ${n>=0?`<div class="passos">${PASSO.map((_,k)=>`<i class="${k<=n?'ja':''}"></i>`).join('')}</div>`:''}<div>${n<0?'':`<strong>${n?NOME[e]:'Recebida'}</strong>. `}${esc((p?p.falta:i.falta)||'')}</div>${p?`<button class="mais" onclick="abre(${P.pecas.indexOf(p)})">${esc('Virou “'+p.titulo+'”')}</button>`:''}</div>`;}).join('')||'<p class="st">Nenhuma ideia ainda. A próxima que você mandar aparece aqui na hora.</p>';}
+aoMandar=i=>{P.ideias.unshift(i);listaIdeias();};
+
+// ---------- aprovar
+const LURL={};let VS=[],FE=[];
+const planoDe=v=>{const p=P.pecas.find(x=>x.video===v.name)||P.pecas.find(x=>x.conta===FON&&new RegExp('^'+x.id+'[-_.]').test(v.name));return p&&p.data_hora&&new Date(p.data_hora)>Date.now()?p.data_hora:'';};
+function aprovar(t){
+  const meu=CONTA==='todas'||CONTA==='fonteles',lp=LOTE?LOTE.pecas.filter(p=>daConta(p.perfil)):[],ch=pecas().filter(p=>p.no_chat&&p.etapa==='aprovar');
+  VS=meu?semOk():[];const rs=lp.filter(p=>!respLote(p)),fe=lp.filter(p=>respLote(p));
+  t.innerHTML=(!VS.length&&!rs.length?'<p style="font-size:17px">Nada esperando seu OK agora.</p>':'')
+   +(VS.length?`<h2 class="sec">Seus vídeos</h2><div class="apr">${VS.map(cartVideo).join('')}</div>`:'')
+   +(rs.length?`<h2 class="sec">Empresas, ${esc(LOTE.titulo)}</h2><div class="apr">${rs.map(cartLote).join('')}</div>${rs.length>1?`<div class="row" style="max-width:420px"><button class="ok" onclick="aprovaResto(this)">✓ Aprovar os ${rs.length} que faltam</button></div>`:''}`:'')
+   +(ch.length?`<p class="st">${ch.length===1?'1 carrossel vem':ch.length+' carrosséis vêm'} no chat pra você aprovar: ${ch.map(p=>'“'+esc(p.titulo)+'”').join(' e ')}.</p>`:'')
+   +(fe.length?`<details id="feitos" ontoggle="if(this.open&&!this.dataset.ok){this.dataset.ok=1;FE.forEach(midiaLote);}"><summary class="sec" style="font-family:var(--se)">Já respondidos (${fe.length})</summary><div class="apr">${fe.map(cartLote).join('')}</div></details>`:'');
+  FE=fe.map(p=>LOTE.pecas.indexOf(p));lp.forEach(p=>{const i=LOTE.pecas.indexOf(p);respostaLote(i);if(!respLote(p))midiaLote(i);});
+  VS.forEach(async(v,i)=>{const x=PRA.find(f=>f.name===v.name.replace(/\.[^.]+$/,'')+'.txt'),l=x?await texto(x.id).catch(()=>''):'';if(!$('#lg-'+i))return;$('#lg-'+i).value=l;$('#xt-'+i).value=textoX(l);contaX(i);});
+}
+// a data é a do plano, se ele não mudar. Sem data = sai assim que aprovar
+function cartVideo(v,i){const d=planoDe(v),s=d?new Date(new Date(d)-108e5).toISOString().slice(0,16):'';
+  return `<div class="card" id="a-${i}">${`<span class="ct fonteles">${FON}</span>`}<h3>${esc((P.pecas.find(x=>x.video===v.name)||{}).titulo||v.name.replace(/\.[^.]+$/,''))}</h3><div class="md" id="av-${i}"><button class="bt" onclick="carrega(${i})">▶ Ver vídeo</button></div>
+   <div class="lbl">Legenda</div><textarea id="lg-${i}" aria-label="Legenda"></textarea>
+   <label class="lbl" style="display:block"><input type="checkbox" id="xk-${i}" checked onchange="$('#xt-${i}').classList.toggle('hide',!this.checked);contaX(${i})"> Postar também no X</label><textarea id="xt-${i}" aria-label="Texto do X" oninput="contaX(${i})"></textarea><div class="st" id="xc-${i}"></div>
+   <div class="lbl">Quando postar</div><select class="in" id="qd-${i}" style="width:100%;padding:10px;margin-top:6px;border-radius:10px;border:1px solid var(--li);background:#fff" onchange="$('#dt-${i}').classList.toggle('hide',this.value!=='x');contaX(${i})">${d?`<option value="${esc(d)}">No dia do plano: ${quando(d)}</option>`:''}<option value="">Assim que eu aprovar</option><option value="x">Escolher outro dia</option></select><input class="in hide" type="datetime-local" id="dt-${i}" value="${s}" onchange="contaX(${i})">
+   <div class="row"><button class="ok" id="ok-${i}" style="flex-basis:100%" onclick="decide(${i},'aprovado')">✓ Aprovar</button><button onclick="decide(${i},'ajuste')">Pedir ajuste</button></div><textarea id="nt-${i}" class="hide" placeholder="O que ajustar?"></textarea><div class="st" id="as-${i}"></div></div>`;}
+const postarEm=i=>{const v=$('#qd-'+i).value;return v==='x'?($('#dt-'+i).value?$('#dt-'+i).value+':00-03:00':null):v;};
+// X: o mesmo vídeo, com os primeiros parágrafos da legenda que cabem em 280
+function textoX(l){let o='';for(const p of l.trim().split(/\n\s*\n/)){const n=o?o+'\n\n'+p:p;if([...n].length>280)break;o=n;}return o||[...l.trim()].slice(0,279).join('');}
+function contaX(i){const on=$('#xk-'+i).checked,n=[...$('#xt-'+i).value].length,q=postarEm(i);$('#xc-'+i).textContent=on?n+' de 280'+(n>280?': passou, corta um pouco':''):'';$('#ok-'+i).textContent=`✓ Aprovar: ${on?'Insta e X':'só Insta'}, ${q?quando(q):q===null?'escolhe o dia':'agora'}`;$('#ok-'+i).disabled=(on&&n>280)||q===null;}
+async function carrega(i){const b=$('#av-'+i);try{const u=await blobUrl(VS[i].id,b);b.innerHTML=`<video src="${u}" controls playsinline></video>`;}catch(e){b.innerHTML=`<button class="bt" onclick="carrega(${i})">Não baixou. Tentar de novo</button>`;}}
+async function decide(i,d){
+  const nt=$('#nt-'+i),v=VS[i],noX=$('#xk-'+i).checked,tx=$('#xt-'+i).value.trim(),em=postarEm(i),st=$('#as-'+i);
+  if(d==='ajuste'&&!nt.value.trim()){nt.classList.remove('hide');nt.focus();return;}
+  if(d==='aprovado'&&em&&new Date(em)<Date.now()){st.textContent='Esse horário já passou. Escolhe outro.';return;}
+  if(d==='aprovado'&&!confirm(`Aprovar este vídeo pro Instagram ${FON}${noX?' e pro X @Fonteles_co':''}? O time posta ${em?quando(em):'agora'}.`))return;
+  const r={video:v.name,decisao:d,legenda:$('#lg-'+i).value,nota:nt.value,x:{postar:noX,texto:noX?tx:''},postar_em:d==='aprovado'?em:'',quando:new Date().toISOString()};
+  st.textContent='Enviando…';try{await salvaJson(r,v.name+'.json',F.aprovacoes);}catch(e){st.textContent='Não enviou. Tenta de novo.';return;}
+  DEC.add(v.name);if(!P.pecas.some(p=>p.video===v.name)){const p=P.pecas.find(x=>x.conta===FON&&new RegExp('^'+x.id+'[-_.]').test(v.name));if(p)p.video=v.name;}
+  sobreVideo(r);topo();$('#a-'+i).innerHTML=`<div class="done">${d==='aprovado'?`✓ Aprovado. O time posta ${em?quando(em):'agora'} e te avisa no chat.`:'✓ Ajuste pedido. Volta pra cá quando ficar pronto.'}</div>`;
+}
+// lote das empresas
+const cartLote=p=>{const i=LOTE.pecas.indexOf(p);return `<div class="card" id="lt-${i}"><span class="ct ${grupo(p.perfil)}">${esc(p.perfil)}</span><b>${esc(p.quando)}</b><div class="md${p.arquivos.length>1?' v':''}" id="ltm-${i}"><span class="st">Carregando…</span></div>${p.arquivos.length>1?`<div class="st">${p.arquivos.length} telas, arrasta pro lado</div>`:''}${p.aviso?`<div class="nota">${esc(p.aviso)}</div>`:''}<details><summary>Legenda</summary><div class="lgd">${esc(p.legenda)}</div></details><div id="ltr-${i}"></div></div>`;};
+async function midiaLote(i){const p=LOTE.pecas[i],b=$('#ltm-'+i);if(p.tipo==='video'){b.innerHTML=`<button class="bt" onclick="videoLote(${i})">▶ Ver vídeo</button>`;return;}
+  try{const us=await Promise.all(p.arquivos.map(async n=>LURL[n]||(LURL[n]=await blobUrl(LOTE.fs.find(f=>f.name===n).id))));b.innerHTML=us.map((u,k)=>`<img src="${u}" alt="Tela ${k+1}">`).join('');}catch(e){b.innerHTML=`<button class="bt" onclick="midiaLote(${i})">A imagem não carregou. Tentar de novo</button>`;}}
+async function videoLote(i){const n=LOTE.pecas[i].arquivos[0],b=$('#ltm-'+i);try{const u=LURL[n]||(LURL[n]=await blobUrl(LOTE.fs.find(f=>f.name===n).id,b));b.innerHTML=`<video src="${u}" controls playsinline></video>`;}catch(e){b.innerHTML=`<button class="bt" onclick="videoLote(${i})">O vídeo não carregou. Tentar de novo</button>`;}}
+function respostaLote(i,abreu){const p=LOTE.pecas[i],d=abreu?'':respLote(p),saiu=(P.pecas.find(x=>x.id===p.id)||{}).etapa==='postado';
+  $('#ltr-'+i).innerHTML=d?`<div class="row" style="align-items:center"><b class="${d==='aprovado'?'done':''}" style="flex:1 1 auto">${saiu?'✓ Postado':{aprovado:'✓ Aprovado',ajuste:'✎ Ajuste pedido',tirar:'✕ Fora da semana'}[d]||''}</b>${saiu?'':`<button style="flex:0 0 auto" onclick="respostaLote(${i},1)">Mudar</button>`}</div>`
+  :`<div class="row"><button class="ok" style="flex-basis:100%" onclick="respondeLote(${i},'aprovado')">✓ Aprovar</button><button onclick="ajusteLote(${i})">Ajustar</button><button onclick="respondeLote(${i},'tirar')">Tirar</button></div><div id="lta-${i}"></div>`;}
+function ajusteLote(i){$('#lta-'+i).innerHTML=`<textarea id="ltn-${i}" placeholder="O que mudar?"></textarea><div class="row"><button class="p" onclick="respondeLote(${i},'ajuste')">Mandar ajuste</button></div>`;$('#ltn-'+i).focus();}
+async function respondeLote(i,d){
+  const p=LOTE.pecas[i],nota=d==='ajuste'?$('#ltn-'+i).value.trim():'';if(d==='ajuste'&&!nota){alert('Escreve o que mudar.');return false;}
+  const quando=new Date().toISOString(),ts=quando.replace(/[:.]/g,'-');$('#ltr-'+i).innerHTML='<div class="st">Enviando…</div>';
+  try{await salvaJson({lote:LOTE.lote,id:p.id,versao:p.versao,decisao:d,nota,quando},[LOTE.lote,p.id,p.versao,d,ts].join('__')+'.json',F['lotes-decisoes']);}
+  catch(e){respostaLote(i,1);$('#lta-'+i).innerHTML='<div class="st">Não enviou. Tenta de novo.</div>';return false;}
+  LOTE.dec[p.id]={vs:p.versao,d,ts};sobreLote();respostaLote(i);topo();return true;}
+async function aprovaResto(b){const f=faltam().filter(p=>daConta(p.perfil));if(!confirm(`Aprovar ${f.length} posts? O time posta no Instagram das empresas nos dias marcados.`))return;b.disabled=true;for(const p of f)if(!await respondeLote(LOTE.pecas.indexOf(p),'aprovado')){b.disabled=false;return;}render();}
+
+// ---------- números: só o que foi lido. null = sem leitura
+const SEM='sem leitura ainda';
+function numeros(t){
+  const perfis=P.contas.filter(c=>CONTA==='todas'||c.id===CONTA).flatMap(c=>c.perfis);
+  t.innerHTML=`<div class="barra"><h2>Números por conta</h2>${[7,30].map(n=>`<button class="bt ${PER===n?'on':''}" onclick="PER=${n};render()">Posts em ${n} dias</button>`).join('')}</div><div class="nums">${perfis.map(cartNum).join('')}</div>`;
+}
+function cartNum(c){
+  const L=P.numeros.filter(x=>x.conta===c),u=L[L.length-1];if(!u)return `<div class="card"><h3>${esc(c)}</h3><p class="st">${SEM}</p></div>`;
+  const vz=u.vazio||{},cx=(v,n)=>`<div>${v==null?`<strong class="no">${SEM}</strong>`:`<strong>${num(v)}</strong>`}<small>${n}</small></div>`,ps=P.pecas.filter(p=>p.conta===c&&p.etapa==='postado'&&new Date(p.data_hora)>Date.now()-PER*864e5).length;
+  const s=L.filter(x=>x.seguidores!=null),a=(u.alcance||{}).ultimos_28_dias,v=(u.visualizacoes||{}).ultimos_28_dias,dif=s.length>1?s[s.length-1].seguidores-s[0].seguidores:0,top=(u.melhores_posts||[]).slice(0,5);
+  const mot=[...new Set([a==null&&vz.alcance,v==null&&vz.visualizacoes,!top.length&&vz.melhores_posts].filter(Boolean))];
+  return `<div class="card"><h3 class="ct ${grupo(c)}" style="font-size:19px">${esc(c)}${u.rede==='tiktok'?' no TikTok':''}</h3><span class="st">Última leitura: ${quando(u.lida_em)}</span>
+   <div class="tr">${cx(u.seguidores,'seguidores')}${cx(a,'alcance em 28 dias')}${cx(v,'visualizações em 28 dias')}${cx(ps,`postados em ${PER} dias`)}</div>
+   ${s.length>1?`${linha(s)}<div class="st">${dif>0?'+':''}${num(dif)} seguidores desde ${dm(loc(s[0].lida_em))}</div>`:'<div class="st">Primeira leitura. A evolução aparece a partir da próxima.</div>'}
+   ${top.length?`<div class="lbl">Melhores posts de sempre, por visualização</div><ol class="top">${top.map(x=>`<li><a href="${seguro(x.link)}" target="_blank" rel="noopener">${esc(x.titulo)}</a><small>${[x.visualizacoes!=null&&num(x.visualizacoes)+' visualizações',x.curtidas!=null&&num(x.curtidas)+' curtidas',x.data_hora&&dm(loc(x.data_hora))+'/'+loc(x.data_hora).getFullYear()].filter(Boolean).join(' · ')}</small></li>`).join('')}</ol>`:`<div class="lbl">Melhores posts: ${SEM}</div>`}
+   ${mot.length?`<div class="st" style="margin-top:10px">Por que falta: ${esc(mot.join('; '))}.</div>`:''}</div>`;}
+function linha(s){const y=s.map(x=>x.seguidores),a=Math.min(...y),b=Math.max(...y),t0=+new Date(s[0].lida_em),t1=+new Date(s[s.length-1].lida_em)||1,pt=s.map(x=>[4+392*((new Date(x.lida_em)-t0)/((t1-t0)||1)),78-66*((x.seguidores-a)/((b-a)||1))]);
+  return `<svg class="evo" viewBox="0 0 400 90" preserveAspectRatio="none" role="img" aria-label="Seguidores de ${num(y[0])} a ${num(y[y.length-1])}"><polyline points="${pt.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#5A3B2E" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;}
+
+aoEnviar=()=>{};init();
+</script>
+</body>
+</html>
