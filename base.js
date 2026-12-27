@@ -31,7 +31,7 @@ function pegaToken(){
 function entra(caixa){
   const r=pegaToken();if(r)return true;if(r===null)return false;
   if((localStorage.entrou||localStorage.tk)&&!sessionStorage.semQuieto&&navigator.onLine!==false){caixa.innerHTML='<div class="empty">Entrando…</div>';sessionStorage.semQuieto='1';login(true);return false;}
-  caixa.innerHTML='<div class="card entrar"><h3>Entrar</h3><p class="st">Entre com o Google da conta do Drive. Depois ele entra sozinho.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>';return false;
+  caixa.innerHTML='<div class="card entrar"><h3>Entrar</h3><p class="st">'+(sessionStorage.ideia?'O link que você mandou está guardado. ':'')+'Entre com o Google da conta do Drive. Depois ele entra sozinho.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>';return false;
 }
 
 // ---------- Drive
