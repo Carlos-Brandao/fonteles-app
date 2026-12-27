@@ -1,1 +1,1 @@
-window.CONFIG={clientId:'403780443329-e714mm1ne84sd4m4298eflhm700m97d7.apps.googleusercontent.com',email:''};
+window.CONFIG={clientId:'403780443329-e714mm1ne84sd4m4298eflhm700m97d7.apps.googleusercontent.com',email:'',ponte:'https://script.google.com/macros/s/AKfycbwriAQ-qP5VziWkbLeiuI-PvtHjQJf5ZFzwFSj6Lp9qSmFFazNj5joqXsHrsM7HSI1N6A/exec'};

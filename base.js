@@ -36,10 +36,105 @@ function pegaToken(){
 }
 // true = pode seguir; false = a tela de entrar já foi mostrada (ou a página está indo pro Google)
 function entra(caixa){
-  const r=pegaToken();if(r)return true;if(r===null)return false;
+  const r=pegaToken();if(r===null)return false;
+  if(CONFIG.ponte&&localStorage.ap){PONTE=localStorage.ap;rodape();return true;}
+  if(r)return true;
   if((localStorage.entrou||localStorage.tk)&&!sessionStorage.semQuieto&&navigator.onLine!==false){caixa.innerHTML='<div class="empty">Entrando…</div>';sessionStorage.semQuieto='1';login(true);return false;}
+  if(CONFIG.ponte){telaSenha(caixa);return false;}
   caixa.innerHTML='<div class="card entrar"><h3>Entrar</h3><p class="st">'+(sessionStorage.ideia?'O link que você mandou está guardado. ':'')+'Entre com o Google da conta do Drive. Este aparelho lembra a conta e tenta entrar sozinho depois.</p><div class="row"><button class="p" onclick="login()">Entrar com Google</button></div></div>';return false;
 }
+
+// ---------- senha: digita uma vez, o aparelho ganha uma chave própria e conversa com a ponte (Apps Script), que só alcança a pasta do app
+let PONTE=null,ADIANT=null,LOTEP=[];
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),sorteia=n=>hex(crypto.getRandomValues(new Uint8Array(n))),espera=ms=>new Promise(r=>setTimeout(r,ms));
+const sha=async t=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
+// a senha não sai do aparelho: vai só este resumo, caro de adivinhar
+async function resumo(senha,sal){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha.normalize('NFKC')),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:Uint8Array.from(sal.match(/../g),x=>parseInt(x,16)),iterations:600000},k,256));}
+async function chama(corpo){
+  const r=await fetch(CONFIG.ponte,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});
+  let j;try{j=JSON.parse(await r.text());}catch(e){throw new Error('o Google não respondeu direito');}
+  if(j.erro==='aparelho'){localStorage.removeItem('ap');if(!OCUPADO()&&!window.NACAM&&!SOLTOS)location.reload();throw new Error('login');}
+  return j;
+}
+const LEITURA=['abre','lista','texto','pedaco','estado','aparelhos'];
+async function manda1(ops){ // ler de novo não faz mal; criar arquivo não se repete sozinho
+  const vai=()=>chama({ch:PONTE,ops:ops.map(o=>[o.a,o.d])}).then(j=>{if(!j.r)throw new Error(j.erro||'falha');return j.r;});
+  try{const r=await vai().catch(async e=>{if(e.message==='login'||!ops.every(o=>LEITURA.includes(o.a)))throw e;await espera(1500);return vai();});
+    ops.forEach((o,i)=>'ok' in r[i]?o.ok(r[i].ok):o.er(new Error(r[i].erro)));}
+  catch(e){ops.forEach(o=>o.er(e));}
+}
+// pedidos leves do mesmo instante vão juntos; os pesados, sozinhos
+const ponte=(a,d={})=>new Promise((ok,er)=>{const o={a,d,ok,er};if(!['lista','texto'].includes(a)){manda1([o]);return;}
+  LOTEP.push(o);if(LOTEP.length===1)setTimeout(()=>{const l=LOTEP;LOTEP=[];while(l.length)manda1(l.splice(0,20));},5);});
+const deB64=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
+const praB64=b=>new Promise((ok,er)=>{const f=new FileReader();f.onload=()=>ok(f.result.slice(f.result.indexOf(',')+1));f.onerror=()=>er(f.error);f.readAsDataURL(b);});
+const adiantado=(t,id)=>{if(!ADIANT||ADIANT.ate<Date.now()||!(id in ADIANT[t]))return null;const x=ADIANT[t][id];delete ADIANT[t][id];return x;}; // veio junto na abertura; vale uma vez
+async function baixaPonte(id,box){ // pedaço pequeno e muitos juntos: na medição com o Drive real foi 2 vezes mais rápido que pedaço grande
+  const MB=1048576,a=await ponte('pedaco',{id,de:0,n:MB/4}),ps=[deB64(a.b)],ini=[];let n=ps[0].length;
+  const conta=()=>{if(box)box.innerHTML=`<div class="bar"><i style="width:${n/a.tam*100}%"></i></div><div class="st">Baixando ${(n/1e6).toFixed(1)} de ${(a.tam/1e6).toFixed(1)} MB…</div>`;};
+  for(let de=n,i=1;de<a.tam;de+=MB)ini.push([i++,de]);if(ini.length)conta();
+  await Promise.all(Array.from({length:14},async()=>{while(ini.length){const [i,de]=ini.shift(),u=deB64((await ponte('pedaco',{id,de,n:MB})).b);ps[i]=u;n+=u.length;conta();}}));
+  return URL.createObjectURL(new Blob(ps,{type:a.tipo||'video/mp4'}));
+}
+const PUTDIRETO=(url,blob,onp)=>new Promise((ok,err)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.upload.onprogress=e=>e.lengthComputable&&onp&&onp(e.loaded/e.total);x.onload=()=>x.status<300?ok(JSON.parse(x.responseText)):err(new Error(x.status));x.onerror=()=>err(new Error('rede'));x.send(blob);});
+async function sobePonte(blob,nome,pid,onp){
+  const tipo=(blob.type||'').split(';')[0];
+  if(blob.size<1e6){const r=await ponte('pequeno',{nome,pid,tipo,b:await praB64(blob)});onp&&onp(1);return r.arq;}
+  let e=await ponte('envio',{nome,pid,tipo,tam:blob.size});if(e.feito)return e.arq;
+  const url=e.url;
+  if(!window.SEMDIRETO)try{return await PUTDIRETO(url,blob,onp);}catch(x){}
+  e=await ponte('estado',{url,tam:blob.size}); // o direto pode ter chegado sem avisar, ou parado no meio
+  if(!e.feito)window.SEMDIRETO=true;
+  for(let falhas=0;!e.feito;){
+    try{e=await ponte('parte',{url,de:e.ate,tam:blob.size,b:await praB64(blob.slice(e.ate,e.ate+6*1024*1024))});falhas=0;if(!e.feito&&onp)onp(e.ate/blob.size);}
+    catch(x){if(x.message==='login'||++falhas>3)throw x;await espera(1500*falhas);e=await ponte('estado',{url,tam:blob.size});}
+  }
+  return e.arq;
+}
+const nomeAparelho=()=>{const u=navigator.userAgent;return (/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Mac/.test(u)?'Mac':/Android/.test(u)?'Android':'Computador')+(navigator.standalone||matchMedia('(display-mode: standalone)').matches?', ícone na tela':', navegador');};
+const diz=(t,ruim)=>{const s=$('#seSt');if(s){s.className=ruim?'st falta':'st';s.textContent=t;}};
+const campo=(id,ph,ac)=>`<input id="${id}" type="password" autocomplete="${ac}" placeholder="${ph}" aria-label="${ph}" required style="display:block;width:100%;min-height:48px;margin-top:10px;padding:0 14px;border-radius:10px;border:1px solid var(--li);background:transparent;color:inherit;font:inherit;font-size:16px">`;
+const formSenha=(nova,bt)=>`<form onsubmit="event.preventDefault();${nova?'criaSenha()':'usaSenha()'}"><input type="text" name="username" autocomplete="username" value="Fonteles" class="hide" style="display:none" tabindex="-1" aria-hidden="true">${campo('se1',nova?'Senha nova, 8 letras ou mais':'Sua senha',nova?'new-password':'current-password')}${nova?campo('se2','Repete a senha','new-password'):''}<div class="row"><button class="p" id="seBt">${bt}</button></div><div class="st" id="seSt" role="status"></div></form>`;
+function telaSenha(caixa){caixa.innerHTML=`<div class="card entrar"><h3>Entrar</h3><p class="st">${sessionStorage.ideia?'O link que você mandou está guardado. ':''}Digita sua senha. É só uma vez neste aparelho.</p>${formSenha(false,'Entrar')}<p class="st" style="margin-top:22px">Ainda não criou ou esqueceu?</p><div class="row"><button onclick="login()">Entrar com Google</button></div></div>`;}
+const minutos=ms=>`${Math.ceil(ms/60e3)} min`;
+async function comSenha(f){
+  const b=$('#seBt');if(b.disabled)return;b.disabled=true;
+  try{await f();}catch(e){if(e.message!=='login')diz(navigator.onLine===false?'Sem internet agora.':'Não deu agora. Tenta de novo.',true);}finally{b.disabled=false;}
+}
+function ligaAparelho(ch){localStorage.ap=ch;for(const k of ['tk','entrou','email'])localStorage.removeItem(k);delete sessionStorage.semQuieto;location.reload();}
+const usaSenha=()=>comSenha(async()=>{
+  const v=$('#se1').value;diz('Conferindo…');
+  const s=await chama({a:'sal'});if(!s.tem)return diz('Ainda não tem senha. Entra com o Google só desta vez pra criar.',true);
+  if(s.espera)return diz(`Muitas tentativas erradas. Espera ${minutos(s.espera)} ou entra com o Google.`,true);
+  const ch=sorteia(32),r=await chama({a:'entrar',k:await resumo(v,s.sal),ch,nome:nomeAparelho()});
+  if(r.ok)return ligaAparelho(ch);
+  if(r.espera)return diz(`Muitas tentativas erradas. Espera ${minutos(r.espera)} ou entra com o Google.`,true);
+  if(r.erro!=='senha')throw new Error(r.erro);diz('Senha errada. Tenta de novo.',true);$('#se1').select();
+});
+// criar ou trocar exige estar com o Google: o app deixa na pasta do Drive uma prova que só o dono consegue pôr
+const criaSenha=()=>comSenha(async()=>{
+  const v=$('#se1').value;if(v.length<8)return diz('Precisa de 8 letras ou números, no mínimo.',true);if(v!==$('#se2').value)return diz('As duas não estão iguais.',true);
+  diz('Criando…');const s=sorteia(32),sal=sorteia(16),ch=sorteia(32),k=await resumo(v,sal);
+  const f=await sobe(new Blob(['prova']),await sha(s)+'.prova',F.root),r=await chama({a:'criar',prova:f.id,s,sal,k,ch,nome:nomeAparelho()});
+  if(!r.ok)throw new Error(r.erro);ligaAparelho(ch);
+});
+const caixaSenha=()=>{let c=$('#senha');if(!c){c=document.createElement('div');c.id='senha';c.style.cssText='max-width:420px;margin:12px auto';$('#app').before(c);}return c;};
+// entrou com o Google e a senha existe na ponte: convida pra não precisar mais
+async function convida(){
+  if(!CONFIG.ponte||PONTE||!ARQ['semana.json']||$('#senha'))return;
+  let s;try{s=await chama({a:'sal'});}catch(e){return;}
+  const c=caixaSenha();c.innerHTML=`<div class="card" style="padding:16px"><b>${s.tem?'Usa sua senha neste aparelho':'Cria uma senha só sua'}</b><div class="st">${s.tem?'Digita uma vez e o Google não aparece mais aqui.':'Digita uma vez em cada aparelho e o Google não aparece mais.'}</div><div class="row"><button class="p" onclick="abreForm(${!s.tem})">${s.tem?'Usar senha':'Criar senha'}</button></div></div>`;
+}
+function abreForm(nova){caixaSenha().innerHTML=`<div class="card" style="padding:16px"><b>${nova?'Senha nova':'Sua senha'}</b>${formSenha(nova,nova?'Criar senha':'Entrar')}${nova?'':'<div class="row"><button onclick="abreForm(true)">Esqueci, criar outra</button></div>'}<p class="st">${nova?'Só você sabe esta senha. Criar outra desliga os aparelhos antigos.':''}</p></div>`;$('#se1').focus();}
+function rodape(){if($('#rodape'))return;const p=document.createElement('p');p.id='rodape';p.className='st';p.style.cssText='text-align:center;margin:22px 0';p.innerHTML='<button class="mini" style="min-height:44px" onclick="verAparelhos()">Senha e aparelhos</button>';$('#app').after(p);}
+async function verAparelhos(){
+  if(OCUPADO())return;const c=caixaSenha(),dt=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});c.innerHTML='<div class="card" style="padding:16px"><span class="st">Abrindo…</span></div>';c.scrollIntoView({block:'center'});
+  try{const l=await ponte('aparelhos');c.innerHTML=`<div class="card" style="padding:16px"><b>Aparelhos com a sua senha</b>${l.map(a=>`<div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${esc(a.nome)}<br><span class="st">${a.eu?'este aparelho':'usado em '+dt(a.visto)}</span></span><button style="flex:0 0 auto;padding:0 16px" onclick="tiraAparelho('${a.id}',${a.eu})">Desligar</button></div>`).join('')}<div class="row"><button onclick="trocaSenha()">Trocar senha</button><button onclick="caixaSenha().remove()">Fechar</button></div></div>`;}
+  catch(e){if(e.message!=='login')c.innerHTML='<div class="card" style="padding:16px"><span class="st">Não abriu agora.</span></div>';}
+}
+async function tiraAparelho(id,eu){if(!confirm(eu?'Desligar este aparelho? Vai pedir a senha de novo.':'Desligar este aparelho? Ele vai pedir a senha de novo.'))return;try{await ponte('cancela',{id});}catch(e){alert('Não deu agora. Tenta de novo.');return;}if(eu){localStorage.removeItem('ap');location.reload();}else verAparelhos();}
+function trocaSenha(){if(confirm('Pra trocar, entra com o Google só desta vez.')){localStorage.removeItem('ap');login();}}
 
 // ---------- Drive
 async function g(path,opt={}){
@@ -50,21 +145,24 @@ async function g(path,opt={}){
 }
 const q=encodeURIComponent,PASTA='application/vnd.google-apps.folder';
 async function lista(pid,filtro=''){
+  if(PONTE){const c=(filtro.match(/contains '([^']*)'/)||['',''])[1],l=adiantado('listas',pid);return l?l.filter(f=>f.name.includes(c)):ponte('lista',{pid,contem:c});}
   let fs=[],pg='';
   do{const r=await (await g(`/files?q=${q(`'${pid}' in parents and trashed=false${filtro}`)}&fields=nextPageToken,files(id,name,mimeType,size,createdTime)&orderBy=name&pageSize=200${pg?'&pageToken='+pg:''}`)).json();fs=fs.concat(r.files);pg=r.nextPageToken;}while(pg);
   return fs;
 }
 async function criaPasta(nome,pai){return (await (await g('/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:nome,mimeType:PASTA,parents:[pai]})})).json()).id;}
 async function abreDrive(){
+  if(PONTE){const r=await ponte('abre',{quer:NOPAINEL?'painel.json':'semana.json'});F=r.F;ARQ=r.ARQ;ADIANT={listas:r.listas,textos:r.textos,ate:Date.now()+6e4};return;}
   const r=await lista('root',` and name='Fonteles App' and mimeType='${PASTA}'`);
   F.root=r.length?r[0].id:await criaPasta('Fonteles App','root');
   for(const f of await lista(F.root)){if(f.mimeType===PASTA)F[f.name]=F[f.name]||f.id;else ARQ[f.name]=f.id;}
   for(const n of ['referencias','gravacoes','pra-aprovar','aprovacoes','ideias','ensaios','lotes','lotes-decisoes'])if(!F[n])F[n]=await criaPasta(n,F.root);
-  lembraConta();
+  lembraConta();convida();
 }
-async function texto(id){return (await g(`/files/${id}?alt=media`)).text();}
+async function texto(id){if(PONTE)return adiantado('textos',id)??ponte('texto',{id});return (await g(`/files/${id}?alt=media`)).text();}
 async function jsonDe(nome){return ARQ[nome]?JSON.parse(await texto(ARQ[nome])):null;}
 async function blobUrl(id,box){
+  if(PONTE)return baixaPonte(id,box);
   const r=await g(`/files/${id}?alt=media`),tot=+r.headers.get('content-length')||0;
   if(!box||!r.body)return URL.createObjectURL(await r.blob());
   const rd=r.body.getReader(),parts=[];let n=0;
@@ -73,6 +171,7 @@ async function blobUrl(id,box){
   return URL.createObjectURL(new Blob(parts,{type:r.headers.get('content-type')||'video/mp4'}));
 }
 function sobe(blob,nome,pid,onp){
+  if(PONTE)return sobePonte(blob,nome,pid,onp);
   return new Promise(async(ok,err)=>{
     try{
       const r=await g('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable',{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':blob.type||'application/octet-stream'},body:JSON.stringify({name:nome,parents:[pid]})});
